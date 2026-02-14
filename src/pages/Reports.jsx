@@ -88,7 +88,7 @@ export default function Reports() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={last6Months}>
                       <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="hsl(var(--color-text-subtle))" />
-                      <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} stroke="hsl(var(--color-text-subtle))" />
+                      <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => formatCurrency(v)} stroke="hsl(var(--color-text-subtle))" />
                       <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--color-border))' }} />
                       <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />

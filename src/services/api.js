@@ -71,4 +71,22 @@ export const api = {
         method: 'POST',
       }),
   },
+  budgets: {
+    list: (year, month) => {
+      const params = new URLSearchParams()
+      if (year) params.set('year', year)
+      if (month) params.set('month', month)
+      return request(`/budgets${params.toString() ? `?${params}` : ''}`)
+    },
+    create: (data) =>
+      request('/budgets', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    delete: (id) =>
+      request(`/budgets/${id}`, {
+        method: 'DELETE',
+      }),
+    alerts: () => request('/budgets/alerts'),
+  },
 }

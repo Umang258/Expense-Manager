@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { useCategories } from '../hooks/useCategories'
+import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, formatDate, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
+import Dropdown from '../components/Dropdown'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns'
 import { parseISO } from 'date-fns'
@@ -12,15 +14,16 @@ import { api } from '../services/api'
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const now = new Date()
   const { transactions, loading, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
+  const { budgets, alerts, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
   const [filterType, setFilterType] = useState('all')
   const [dateRange, setDateRange] = useState('month')
   const [filterCategory, setFilterCategory] = useState('')
 
-  const now = new Date()
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
   const last6Months = Array.from({ length: 6 }, (_, i) => {
     const d = subMonths(now, 5 - i)
@@ -50,6 +53,7 @@ export default function Dashboard() {
     if (window.confirm('Delete this transaction?')) {
       await api.transactions.delete(id)
       refetch()
+      refetchBudgets()
     }
   }
 
@@ -60,8 +64,6 @@ export default function Dashboard() {
     `px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
       filterType === t ? 'text-white' : 'text-app-muted hover:bg-app-muted'
     }`
-  const selectClass = 'px-3 py-2 rounded-xl text-sm border border-app bg-app-elevated text-app focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.2)]'
-
   return (
     <Layout>
       <div className="space-y-8">
@@ -91,6 +93,41 @@ export default function Dashboard() {
           </div>
         ) : (
           <>
+            {alerts.length > 0 && (
+              <div
+                className="rounded-2xl border overflow-hidden"
+                style={{
+                  borderColor: alerts.some((a) => a.type === 'exceeded') ? 'hsl(var(--color-expense) / 0.4)' : 'hsl(var(--color-warning) / 0.4)',
+                  backgroundColor: alerts.some((a) => a.type === 'exceeded') ? 'hsl(var(--color-expense-bg))' : 'hsl(var(--color-warning-bg))',
+                }}
+              >
+                <div className="px-4 py-3 flex items-center gap-2">
+                  <svg
+                    className="w-5 h-5 shrink-0"
+                    style={{ color: alerts.some((a) => a.type === 'exceeded') ? 'hsl(var(--color-expense))' : 'hsl(var(--color-warning))' }}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <div className="flex-1">
+                    <p
+                      className="font-medium"
+                      style={{ color: alerts.some((a) => a.type === 'exceeded') ? 'hsl(var(--color-expense))' : 'hsl(var(--color-warning))' }}
+                    >
+                      {alerts.some((a) => a.type === 'exceeded') ? 'Budget Exceeded' : 'Approaching Budget Limit'}
+                    </p>
+                    <p className="text-sm mt-0.5 text-app">
+                      {alerts.some((a) => a.type === 'exceeded')
+                        ? `${alerts.filter((a) => a.type === 'exceeded').map((a) => a.categoryName).join(', ')} exceeded`
+                        : `${alerts.map((a) => a.categoryName).join(', ')} at 80%+`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
               <div className={primaryCardClass} style={{ background: 'linear-gradient(135deg, hsl(var(--color-primary)) 0%, hsl(var(--color-secondary)) 100%)' }}>
                 <p className="text-white/90 text-sm font-medium">Balance</p>
@@ -106,13 +143,40 @@ export default function Dashboard() {
               </div>
             </div>
 
+            {budgets.length > 0 && (
+              <section className={statCardClass}>
+                <h2 className="text-base font-semibold text-app mb-4">Budget Progress</h2>
+                <div className="space-y-4">
+                  {budgets.map((b) => (
+                    <div key={b.id} className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium text-app">{b.categoryName}</span>
+                        <span className={b.percentUsed >= 100 ? 'text-app-expense font-semibold' : b.percentUsed >= 80 ? 'font-medium' : 'text-app-muted'}>
+                          {formatCurrency(b.spent)} / {formatCurrency(b.amount)}
+                        </span>
+                      </div>
+                      <div className="h-2 bg-app-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(b.percentUsed, 100)}%`,
+                            backgroundColor: b.percentUsed >= 100 ? 'hsl(var(--color-expense))' : b.percentUsed >= 80 ? 'hsl(var(--color-warning))' : 'hsl(var(--color-primary))',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section className={statCardClass}>
               <h2 className="text-base font-semibold text-app mb-4">This Month Overview</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={last6Months}>
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="hsl(var(--color-text-subtle))" />
-                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} stroke="hsl(var(--color-text-subtle))" />
+                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => formatCurrency(v)} stroke="hsl(var(--color-text-subtle))" />
                     <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--color-border))' }} />
                     <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />
@@ -130,15 +194,24 @@ export default function Dashboard() {
                       {t.charAt(0).toUpperCase() + t.slice(1)}
                     </button>
                   ))}
-                  <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={selectClass}>
-                    <option value="">All categories</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                  <select value={dateRange} onChange={(e) => setDateRange(e.target.value)} className={selectClass}>
-                    <option value="week">Last 7 days</option>
-                    <option value="month">This month</option>
-                    <option value="quarter">Last 3 months</option>
-                  </select>
+                  <Dropdown
+                    value={filterCategory}
+                    onChange={(val) => setFilterCategory(val)}
+                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                    placeholder="All categories"
+                    className="w-auto min-w-[140px]"
+                  />
+                  <Dropdown
+                    value={dateRange}
+                    onChange={(val) => setDateRange(val)}
+                    options={[
+                      { value: 'week', label: 'Last 7 days' },
+                      { value: 'month', label: 'This month' },
+                      { value: 'quarter', label: 'Last 3 months' },
+                    ]}
+                    placeholder="Date range"
+                    className="w-auto min-w-[140px]"
+                  />
                 </div>
               </div>
               <div className="divide-y divide-app-light">
@@ -171,9 +244,9 @@ export default function Dashboard() {
         )}
       </div>
 
-      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} userId={user?.id} type="income" onSuccess={refetch} />
-      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} userId={user?.id} type="expense" onSuccess={refetch} />
-      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} userId={user?.id} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refetch() }} />
+      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} userId={user?.id} type="income" onSuccess={() => { refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} userId={user?.id} type="expense" onSuccess={() => { refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} userId={user?.id} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refetch(); refetchBudgets() }} />
     </Layout>
   )
 }

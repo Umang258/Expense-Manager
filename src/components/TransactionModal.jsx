@@ -2,10 +2,25 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { api } from '../services/api'
 import Modal from './Modal'
+import Dropdown from './Dropdown'
 import { useCategories } from '../hooks/useCategories'
 import { format } from 'date-fns'
 
-const PAYMENT_METHODS = ['Cash', 'Card', 'Bank Transfer', 'Digital Wallet', 'Other']
+const PAYMENT_METHODS = [
+  'Cash',
+  'UPI',
+  'Paytm',
+  'Google Pay',
+  'PhonePe',
+  'BHIM',
+  'Amazon Pay',
+  'Credit Card',
+  'Debit Card',
+  'Net Banking',
+  'Bank Transfer',
+  'Cheque',
+  'Other',
+]
 
 function toDateStr(val) {
   if (!val) return new Date().toISOString().slice(0, 10)
@@ -22,6 +37,7 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     defaultValues: {
@@ -58,13 +74,6 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
       })
     }
   }, [isOpen, transaction, type, reset])
-
-  const onCategoryChange = (e) => {
-    const id = e.target.value
-    const cat = categories.find((c) => c.id === id)
-    setValue('categoryId', id)
-    setValue('categoryName', cat?.name || '')
-  }
 
   const onSubmit = async (data) => {
     const amount = parseFloat(data.amount)
@@ -114,17 +123,18 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
         </div>
         <div>
           <label className="block text-sm font-medium text-app mb-2">Category *</label>
-          <select
-            {...register('categoryId', { required: 'Category is required' })}
-            onChange={onCategoryChange}
+          <Dropdown
+            value={watch('categoryId')}
+            onChange={(id) => {
+              const cat = categories.find((c) => c.id === id)
+              setValue('categoryId', id)
+              setValue('categoryName', cat?.name || '')
+            }}
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
+            placeholder="Select category"
             disabled={loading}
-            className={inputClass + ' disabled:opacity-60'}
-          >
-            <option value="">Select category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          />
+          <input type="hidden" {...register('categoryId', { required: 'Category is required' })} />
           {errors.categoryId && <p className="mt-1.5 text-sm" style={{ color: 'hsl(var(--color-error))' }}>{errors.categoryId.message}</p>}
         </div>
         <div>
@@ -138,12 +148,12 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
         {type === 'expense' && (
           <div>
             <label className="block text-sm font-medium text-app mb-2">Payment Method</label>
-            <select {...register('paymentMethod')} className={inputClass}>
-              <option value="">Select (optional)</option>
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
+            <Dropdown
+              value={watch('paymentMethod')}
+              onChange={(val) => setValue('paymentMethod', val)}
+              options={PAYMENT_METHODS.map((m) => ({ value: m, label: m }))}
+              placeholder="Select payment method"
+            />
           </div>
         )}
         <div className="flex gap-3 pt-2">

@@ -35,3 +35,10 @@
   .shadow-app-lg { box-shadow: var(--shadow-lg); }
   .bg-app-dark { background-color: hsl(var(--color-surface-dark)); }
 }
+
+/* Modern select dropdown options */
+select option {
+  padding: 10px 12px;
+  background: hsl(var(--color-bg-elevated));
+  color: hsl(var(--color-text));
+}

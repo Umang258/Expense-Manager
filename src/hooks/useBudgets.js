@@ -1,0 +1,45 @@
+import { useEffect, useState, useCallback } from 'react'
+import { api } from '../services/api'
+
+export function useBudgets(userId, year, month) {
+  const [budgets, setBudgets] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [alerts, setAlerts] = useState([])
+
+  const fetchBudgets = useCallback(async () => {
+    if (!userId) {
+      setBudgets([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    try {
+      const list = await api.budgets.list(year, month)
+      setBudgets(list)
+    } catch {
+      setBudgets([])
+    } finally {
+      setLoading(false)
+    }
+  }, [userId, year, month])
+
+  const fetchAlerts = useCallback(async () => {
+    if (!userId) return
+    try {
+      const list = await api.budgets.alerts()
+      setAlerts(list)
+    } catch {
+      setAlerts([])
+    }
+  }, [userId])
+
+  useEffect(() => {
+    fetchBudgets()
+  }, [fetchBudgets])
+
+  useEffect(() => {
+    fetchAlerts()
+  }, [fetchAlerts])
+
+  return { budgets, alerts, loading, refetch: () => { fetchBudgets(); fetchAlerts() } }
+}

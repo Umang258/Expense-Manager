@@ -1,0 +1,37 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "./styles/theme.css";
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: hsl(var(--color-bg));
+    color: hsl(var(--color-text));
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Theme utilities - change palette in theme.css */
+@layer utilities {
+  .bg-app { background-color: hsl(var(--color-bg)); }
+  .bg-app-elevated { background-color: hsl(var(--color-bg-elevated)); }
+  .bg-app-muted { background-color: hsl(var(--color-bg-muted)); }
+  .text-app { color: hsl(var(--color-text)); }
+  .text-app-muted { color: hsl(var(--color-text-muted)); }
+  .text-app-subtle { color: hsl(var(--color-text-subtle)); }
+  .border-app { border-color: hsl(var(--color-border)); }
+  .border-app-light { border-color: hsl(var(--color-border-light)); }
+  .bg-app-primary { background-color: hsl(var(--color-primary)); }
+  .hover\:bg-app-primary:hover { background-color: hsl(var(--color-primary-hover)); }
+  .bg-app-primary-light { background-color: hsl(var(--color-primary-light)); }
+  .text-app-primary { color: hsl(var(--color-primary)); }
+  .text-app-primary-muted { color: hsl(var(--color-primary-muted)); }
+  .text-app-income { color: hsl(var(--color-income)); }
+  .text-app-expense { color: hsl(var(--color-expense)); }
+  .bg-app-income { background-color: hsl(var(--color-income-bg)); }
+  .bg-app-expense { background-color: hsl(var(--color-expense-bg)); }
+  .shadow-app { box-shadow: var(--shadow); }
+  .shadow-app-md { box-shadow: var(--shadow-md); }
+  .shadow-app-lg { box-shadow: var(--shadow-lg); }
+  .bg-app-dark { background-color: hsl(var(--color-surface-dark)); }
+}

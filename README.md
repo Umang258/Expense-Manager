@@ -1,0 +1,88 @@
+# Expense Manager Web App
+
+A responsive web application to manage daily expenses and income, compare income vs expenses, and generate monthly reports.
+
+## Tech Stack
+
+- **Frontend**: React (Vite), Tailwind CSS v4, Recharts, React Hook Form
+- **Backend**: Node.js, Express, MongoDB
+- **Auth**: JWT
+
+## Features
+
+- Expense & income tracking with categories
+- Dashboard with balance, charts, recent transactions
+- Monthly reports with category breakdown
+- Settings for categories management
+- Theme system (change colors in `src/styles/theme.css`)
+
+## Setup
+
+### 1. Install dependencies
+
+```bash
+# Frontend
+npm install
+
+# Backend
+cd server && npm install
+```
+
+### 2. Environment
+
+Copy and configure environment files:
+
+```bash
+cp .env.example .env
+cp server/.env.example server/.env
+```
+
+Edit `server/.env` with your MongoDB URI and JWT secret.
+
+### 3. Run development
+
+**Terminal 1 - Backend:**
+```bash
+cd server && npm run dev
+```
+
+**Terminal 2 - Frontend:**
+```bash
+npm run dev
+```
+
+Open http://localhost:5173
+
+### 4. First-time setup
+
+After signing up, go to **Settings** → **Load Default Categories** to add expense and income categories.
+
+## Theme
+
+Edit `src/styles/theme.css` to change the color palette. All colors use CSS variables:
+
+- `--color-primary` - Main brand color
+- `--color-secondary` - Accent
+- `--color-income` / `--color-expense` - Semantic colors
+- `--color-text`, `--color-bg`, etc.
+
+Switch themes by adding `.theme-blue` or `.theme-violet` to the `<html>` element.
+
+## Project Structure
+
+```
+src/
+  components/     # Layout, Modal, TransactionModal, ProtectedRoute
+  context/        # AuthContext
+  hooks/          # useTransactions, useCategories
+  pages/          # Login, Signup, Dashboard, Reports, Settings
+  services/       # api.js
+  styles/         # theme.css
+  utils/          # helpers.js
+
+server/
+  config/         # MongoDB connection
+  middleware/     # JWT auth
+  models/         # User, Category, Transaction
+  routes/         # auth, categories, transactions, seed
+```

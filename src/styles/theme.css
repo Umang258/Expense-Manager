@@ -1,0 +1,71 @@
+/* Expense Manager - Theme Variables
+   Change these to switch the entire app's color palette */
+
+:root {
+  /* Primary - main brand color (buttons, links, active states) */
+  --color-primary: 142 76% 36%;
+  --color-primary-hover: 142 76% 32%;
+  --color-primary-light: 142 76% 96%;
+  --color-primary-muted: 142 40% 45%;
+
+  /* Secondary - accents */
+  --color-secondary: 199 89% 48%;
+
+  /* Semantic */
+  --color-success: 142 71% 45%;
+  --color-success-bg: 142 76% 97%;
+  --color-error: 0 84% 60%;
+  --color-error-bg: 0 86% 97%;
+  --color-warning: 38 92% 50%;
+  --color-warning-bg: 38 92% 95%;
+
+  /* Neutral - text and surfaces */
+  --color-text: 220 13% 18%;
+  --color-surface-dark: 220 13% 18%;
+  --color-text-muted: 220 9% 46%;
+  --color-text-subtle: 220 9% 60%;
+  --color-border: 220 13% 91%;
+  --color-border-light: 220 13% 96%;
+  --color-bg: 220 14% 98%;
+  --color-bg-elevated: 0 0% 100%;
+  --color-bg-muted: 220 14% 96%;
+
+  /* Income / Expense specific */
+  --color-income: 142 71% 45%;
+  --color-income-bg: 142 76% 97%;
+  --color-expense: 0 84% 60%;
+  --color-expense-bg: 0 86% 97%;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Radius */
+  --radius-sm: 0.5rem;
+  --radius: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* Font */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Alternative theme: blue/indigo - uncomment and use .theme-blue on html to switch */
+.theme-blue {
+  --color-primary: 221 83% 53%;
+  --color-primary-hover: 221 83% 48%;
+  --color-primary-light: 221 83% 96%;
+  --color-primary-muted: 221 70% 55%;
+  --color-secondary: 262 83% 58%;
+}
+
+/* Alternative theme: violet/purple */
+.theme-violet {
+  --color-primary: 262 83% 58%;
+  --color-primary-hover: 262 83% 52%;
+  --color-primary-light: 262 83% 97%;
+  --color-primary-muted: 262 60% 60%;
+  --color-secondary: 280 67% 60%;
+}

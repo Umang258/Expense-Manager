@@ -74,6 +74,30 @@ test('transactions can be managed only by their owner', async () => {
   assert.equal((await as(alice)('DELETE', path)).status, 200)
 })
 
+test('a transaction sent twice is saved once', async () => {
+  const cat = await addCategory(alice, 'Offline')
+  const clientId = 'device-made-id-0001'
+  const data = { type: 'expense', amount: 12, categoryId: cat.id, categoryName: 'Offline', date: '2023-01-02', clientId }
+  const send = (user, fields) => as(user)('POST', '/transactions', { ...data, ...fields })
+  const sent = await Promise.all([send(alice), send(alice), send(alice)])
+  assert.ok(sent.every((r) => r.status === 201))
+  assert.equal(new Set(sent.map((r) => r.body.id)).size, 1)
+  assert.equal((await send(alice, { amount: 15 })).body.id, sent[0].body.id, 'an edit before resending is kept')
+
+  const find = async (user) => (await as(user)('GET', '/transactions')).body.filter((t) => t.clientId === clientId)
+  assert.deepEqual((await find(alice)).map((t) => t.amount), [15])
+  assert.notEqual((await send(bob)).body.id, sent[0].body.id, 'ids belong to one user')
+  assert.equal((await find(alice)).length, 1)
+  for (const user of [alice, bob]) await as(user)('DELETE', `/transactions/${(await find(user))[0].id}`)
+})
+
+test('invalid transactions are refused, not retried forever', async () => {
+  const cat = await addCategory(alice, 'Checks')
+  const data = { type: 'expense', amount: 1, categoryId: cat.id, categoryName: 'Checks', date: '2023-01-02' }
+  const bad = [{ type: 'x' }, { amount: 'x' }, { date: 'x' }, { date: null }, { categoryId: 'x' }, { categoryName: ' ' }, { clientId: { $ne: null } }, { clientId: 'x' }]
+  for (const fields of bad) assert.equal((await as(alice)('POST', '/transactions', { ...data, ...fields })).status, 400, JSON.stringify(fields))
+})
+
 test('budgets carry over until changed or removed', async () => {
   const cat = await addCategory(bob, 'Books')
   const ref = { categoryId: cat.id, categoryName: 'Books' }

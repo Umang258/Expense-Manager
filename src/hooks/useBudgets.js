@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '../services/api'
+import { onSync } from '../services/outbox'
 import { addDuePayments } from '../services/recurring'
 
 export function useBudgets(userId, year, month) {
@@ -38,10 +39,12 @@ export function useBudgets(userId, year, month) {
 
   useEffect(() => {
     fetchBudgets()
+    return onSync(fetchBudgets)
   }, [fetchBudgets])
 
   useEffect(() => {
     fetchAlerts()
+    return onSync(fetchAlerts)
   }, [fetchAlerts])
 
   return { budgets, alerts, loading, refetch: () => { fetchBudgets(); fetchAlerts() } }

@@ -1,3 +1,6 @@
+import { setReachable } from './connection'
+import { readCache, writeCache } from './deviceStore'
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
 
 function getToken() {
@@ -12,18 +15,56 @@ function headers(includeAuth = true) {
   return h
 }
 
+const TIMEOUT = 20000
+
+function currentUserId() {
+  try {
+    return JSON.parse(localStorage.getItem('user'))?.id
+  } catch {
+    return null
+  }
+}
+
 async function request(path, options = {}) {
   const sentToken = options.auth !== false ? getToken() : null
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { ...headers(options.auth !== false), ...options.headers },
-  })
-  const data = await res.json().catch(() => ({}))
+  const reading = !options.method && sentToken
+  const cacheKey = `${currentUserId()}:${path}`
+
+  let res, data
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { ...headers(options.auth !== false), ...options.headers },
+      signal: AbortSignal.timeout(TIMEOUT),
+    })
+    data = await res.text()
+  } catch {
+    // No answer from the server. Show the last known data if there is any.
+    setReachable(false)
+    const cached = reading ? await readCache(cacheKey).catch(() => undefined) : undefined
+    if (cached !== undefined && sentToken === getToken()) return cached
+    const error = new Error('No internet connection. Please try again when you are back online.')
+    error.offline = true
+    throw error
+  }
+  setReachable(true)
+
+  try {
+    data = JSON.parse(data)
+  } catch {
+    data = {}
+  }
   // Session expired. Ignore late replies to requests sent with an older token.
   if (res.status === 401 && sentToken && sentToken === getToken()) {
     window.dispatchEvent(new Event('auth:expired'))
   }
-  if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`)
+  if (!res.ok) {
+    const error = new Error(data.error || `Request failed: ${res.status}`)
+    error.status = res.status
+    throw error
+  }
+  // Don't store it if the user has signed out in the meantime
+  if (reading && sentToken === getToken()) writeCache(cacheKey, data).catch(() => {})
   return data
 }
 

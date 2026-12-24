@@ -1,27 +1,22 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../services/api'
+import { onSync, useOutbox, withWaiting } from '../services/outbox'
 import { addDuePayments } from '../services/recurring'
 
 export function useTransactions(userId) {
-  const [transactions, setTransactions] = useState([])
+  const [saved, setSaved] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const waiting = useOutbox()
 
+  // Keeps showing the current list while it refreshes
   const fetchTransactions = useCallback(async () => {
-    if (!userId) {
-      setTransactions([])
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
     try {
-      await addDuePayments(userId)
-      const list = await api.transactions.list()
-      setTransactions(list)
+      if (userId) await addDuePayments(userId)
+      setSaved(userId ? await api.transactions.list() : [])
+      setError(null)
     } catch (err) {
       setError(err)
-      setTransactions([])
     } finally {
       setLoading(false)
     }
@@ -29,7 +24,9 @@ export function useTransactions(userId) {
 
   useEffect(() => {
     fetchTransactions()
+    return onSync(fetchTransactions)
   }, [fetchTransactions])
 
+  const transactions = useMemo(() => withWaiting(saved, waiting), [saved, waiting])
   return { transactions, loading, error, refetch: fetchTransactions }
 }

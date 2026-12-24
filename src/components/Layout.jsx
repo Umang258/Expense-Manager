@@ -1,5 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import ConnectionBanner from './ConnectionBanner'
+import { useOutbox } from '../services/outbox'
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: (
@@ -18,7 +20,15 @@ export default function Layout({ children }) {
   const location = useLocation()
   const navigate = useNavigate()
 
+  const waiting = useOutbox()
+
   const handleLogout = () => {
+    if (
+      waiting.length > 0 &&
+      !window.confirm("Some transactions haven't been sent yet. They'll stay on this device and be sent when you sign in here again. Log out?")
+    ) {
+      return
+    }
     logout()
     navigate('/login')
   }
@@ -65,6 +75,7 @@ export default function Layout({ children }) {
           </div>
         </div>
       </header>
+      <ConnectionBanner />
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0">{children}</main>
     </div>
   )

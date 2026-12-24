@@ -4,6 +4,7 @@ import { useTransactions } from '../hooks/useTransactions'
 import { filterByMonth, formatCurrency, getMonthlyReport } from '../utils/helpers'
 import { tooltipProps } from '../utils/chart'
 import { downloadCsv } from '../utils/transactions'
+import LoadError from '../components/LoadError'
 import PrintReport from '../components/PrintReport'
 import CategoryBreakdown from '../components/CategoryBreakdown'
 import Layout from '../components/Layout'
@@ -14,7 +15,7 @@ const CHART_COLORS = ['hsl(var(--color-primary))', 'hsl(var(--color-secondary))'
 
 export default function Reports() {
   const { user } = useAuth()
-  const { transactions, loading } = useTransactions(user?.id)
+  const { transactions, loading, error, refetch } = useTransactions(user?.id)
   const [viewDate, setViewDate] = useState(new Date())
   const year = viewDate.getFullYear()
   const month = viewDate.getMonth() + 1
@@ -74,6 +75,8 @@ export default function Reports() {
           <div className="flex justify-center py-16">
             <div className="w-10 h-10 border-2 border-[hsl(var(--color-primary))] border-t-transparent rounded-full animate-spin" />
           </div>
+        ) : error && transactions.length === 0 ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
             <div className="flex gap-2">

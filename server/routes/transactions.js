@@ -1,10 +1,24 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
 
 const router = Router()
 
 router.use(authMiddleware)
+
+const toJson = (t) => ({
+  id: String(t._id),
+  userId: String(t.userId),
+  categoryId: String(t.categoryId),
+  type: t.type,
+  amount: t.amount,
+  categoryName: t.categoryName,
+  note: t.note,
+  date: t.date,
+  paymentMethod: t.paymentMethod,
+  clientId: t.clientId,
+})
 
 router.get('/', async (req, res) => {
   try {
@@ -23,18 +37,7 @@ router.get('/', async (req, res) => {
     let q = Transaction.find(filter).sort({ date: -1 })
     if (limit) q = q.limit(parseInt(limit, 10))
     const list = await q.lean()
-    const transactions = list.map((t) => ({
-      id: String(t._id),
-      userId: String(t.userId),
-      categoryId: String(t.categoryId),
-      type: t.type,
-      amount: t.amount,
-      categoryName: t.categoryName,
-      note: t.note,
-      date: t.date,
-      paymentMethod: t.paymentMethod,
-    }))
-    res.json(transactions)
+    res.json(list.map(toJson))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -42,31 +45,45 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
-    const { type, amount, categoryId, categoryName, note, date, paymentMethod } = req.body
-    if (!type || !amount || amount <= 0 || !categoryId || !categoryName || !date) {
-      return res.status(400).json({ error: 'Invalid transaction data' })
-    }
-    const t = await Transaction.create({
-      userId: req.user._id,
+    const { type, categoryId, categoryName, note, paymentMethod, clientId } = req.body
+    const amount = Number(req.body.amount)
+    const date = new Date(req.body.date)
+    const valid =
+      ['income', 'expense'].includes(type) &&
+      Number.isFinite(amount) &&
+      amount >= 0.01 &&
+      typeof categoryId === 'string' &&
+      mongoose.isValidObjectId(categoryId) &&
+      typeof categoryName === 'string' &&
+      categoryName.trim() &&
+      req.body.date &&
+      !Number.isNaN(date.getTime()) &&
+      (clientId === undefined || (typeof clientId === 'string' && /^[\w-]{16,64}$/.test(clientId)))
+    if (!valid) return res.status(400).json({ error: 'Invalid transaction data' })
+
+    const fields = {
       type,
-      amount: Number(amount),
+      amount,
       categoryId,
       categoryName: categoryName.trim(),
-      note: (note || '').trim(),
-      date: new Date(date),
-      paymentMethod: (paymentMethod || '').trim(),
-    })
-    res.status(201).json({
-      id: String(t._id),
-      userId: String(t.userId),
-      categoryId: String(t.categoryId),
-      type: t.type,
-      amount: t.amount,
-      categoryName: t.categoryName,
-      note: t.note,
-      date: t.date,
-      paymentMethod: t.paymentMethod,
-    })
+      note: String(note || '').trim(),
+      date,
+      paymentMethod: String(paymentMethod || '').trim(),
+    }
+    const userId = req.user._id
+    let t
+    if (clientId) {
+      // Sent again after a lost reply, this updates the first copy instead of adding another
+      const save = () =>
+        Transaction.findOneAndUpdate({ userId, clientId }, { $set: fields }, { upsert: true, returnDocument: 'after' })
+      t = await save().catch((err) => {
+        if (err.code !== 11000) throw err
+        return save() // both copies arrived at the same moment
+      })
+    } else {
+      t = await Transaction.create({ userId, ...fields })
+    }
+    res.status(201).json(toJson(t))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -84,17 +101,7 @@ router.put('/:id', async (req, res) => {
     if (date) t.date = new Date(date)
     if (paymentMethod !== undefined) t.paymentMethod = paymentMethod.trim()
     await t.save()
-    res.json({
-      id: String(t._id),
-      userId: String(t.userId),
-      categoryId: String(t.categoryId),
-      type: t.type,
-      amount: t.amount,
-      categoryName: t.categoryName,
-      note: t.note,
-      date: t.date,
-      paymentMethod: t.paymentMethod,
-    })
+    res.json(toJson(t))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

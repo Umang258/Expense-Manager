@@ -15,12 +15,13 @@ import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
 import { tooltipProps } from '../utils/chart'
-import { api } from '../services/api'
+import { deleteTransaction } from '../services/outbox'
+import LoadError from '../components/LoadError'
 
 export default function Dashboard() {
   const { user } = useAuth()
   const now = new Date()
-  const { transactions, loading, refetch } = useTransactions(user?.id)
+  const { transactions, loading, error, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
   const { budgets, alerts, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
   const { recurring } = useRecurring(user?.id)
@@ -35,10 +36,10 @@ export default function Dashboard() {
     return { name: format(d, 'MMM yy'), income: r.totalIncome, expense: r.totalExpense }
   })
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (transaction) => {
     if (window.confirm('Delete this transaction?')) {
       try {
-        await api.transactions.delete(id)
+        await deleteTransaction(transaction)
         refetch()
         refetchBudgets()
       } catch (err) {
@@ -77,6 +78,8 @@ export default function Dashboard() {
           <div className="flex justify-center py-16">
             <div className="w-10 h-10 border-2 border-[hsl(var(--color-primary))] border-t-transparent rounded-full animate-spin" />
           </div>
+        ) : error && transactions.length === 0 ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
             {alerts.length > 0 && (

@@ -4,9 +4,11 @@ import './index.css'
 import App from './App.jsx'
 import { initInstall } from './utils/install'
 import { initTheme } from './utils/theme'
+import { registerServiceWorker } from './services/serviceWorker'
 
 initTheme()
 initInstall()
+registerServiceWorker()
 
 // After a new version is published, an open tab may ask for page files that no
 // longer exist. Reload to get the new version, but not repeatedly.

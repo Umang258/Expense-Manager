@@ -10,6 +10,8 @@ const transactionSchema = new mongoose.Schema(
     note: { type: String, default: '' },
     date: { type: Date, required: true },
     paymentMethod: { type: String, default: '' },
+    // Made by the device, so a transaction that is sent twice is saved once
+    clientId: { type: String },
     // Set on transactions added by a recurring payment
     recurringKey: { type: String },
   },
@@ -20,6 +22,10 @@ transactionSchema.index({ userId: 1, date: -1 })
 transactionSchema.index(
   { recurringKey: 1 },
   { unique: true, partialFilterExpression: { recurringKey: { $type: 'string' } } }
+)
+transactionSchema.index(
+  { userId: 1, clientId: 1 },
+  { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } }
 )
 
 export default mongoose.model('Transaction', transactionSchema)

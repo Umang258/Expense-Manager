@@ -1,0 +1,35 @@
+// Service worker: keeps a copy of the app's own files, so it opens without internet.
+// The build fills in the two values below (see vite.config.js). Data from /api is
+// never handled here. The app stores that itself, separately for each user.
+const FILES = self.__FILES__
+const INDEX_HTML = self.__INDEX_HTML__
+const CACHE = `app-${self.__VERSION__}`
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('app-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim())
+  )
+})
+
+// A new version waits until the page asks for it, so it never changes under someone's hands
+self.addEventListener('message', (event) => {
+  if (event.data === 'activate') self.skipWaiting()
+})
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api')) return
+  if (request.mode === 'navigate') {
+    event.respondWith(new Response(INDEX_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+  } else if (FILES.includes(url.pathname)) {
+    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(url.pathname)) || fetch(request)))
+  }
+})

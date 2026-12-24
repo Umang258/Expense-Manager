@@ -113,6 +113,11 @@ export default function TransactionList({ transactions, categories, onEdit, onDe
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-app truncate">{t.categoryName || 'Uncategorized'}</p>
                 <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
+                {t.waiting && (
+                  <p className="text-xs font-medium mt-0.5" style={{ color: `hsl(var(--color-${t.error ? 'error' : 'warning'}))` }}>
+                    {t.error ? `Not saved: ${t.error}` : 'Waiting to be sent'}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => onEdit(t)} className="p-2 rounded-xl text-app-muted hover:text-app-primary hover:bg-app-primary-light transition-colors" title="Edit" aria-label="Edit">
@@ -121,7 +126,7 @@ export default function TransactionList({ transactions, categories, onEdit, onDe
                 <span className={`font-semibold min-w-[80px] text-right ${t.type === 'income' ? 'text-app-income' : 'text-app-expense'}`}>
                   {t.type === 'income' ? '+' : '-'}{formatCurrency(t.amount)}
                 </span>
-                <button onClick={() => onDelete(t.id)} className="p-2 rounded-xl text-app-muted hover:text-app-expense hover:bg-app-expense/10 transition-colors" title="Delete" aria-label="Delete">
+                <button onClick={() => onDelete(t)} className="p-2 rounded-xl text-app-muted hover:text-app-expense hover:bg-app-expense/10 transition-colors" title="Delete" aria-label="Delete">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                 </button>
               </div>

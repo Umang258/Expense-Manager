@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from '../services/api'
+import { clearCache } from '../services/deviceStore'
+import { startOutbox } from '../services/outbox'
 
 const AuthContext = createContext(null)
 
@@ -37,6 +39,8 @@ export function AuthProvider({ children }) {
   const logout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    // Transactions not sent yet are kept, and are sent when this user signs in again
+    clearCache().catch(() => {})
     setUser(null)
   }
 
@@ -44,6 +48,10 @@ export function AuthProvider({ children }) {
     window.addEventListener('auth:expired', logout)
     return () => window.removeEventListener('auth:expired', logout)
   }, [])
+
+  useEffect(() => {
+    startOutbox(user?.id)
+  }, [user?.id])
 
   const value = { user, signup, login, logout }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

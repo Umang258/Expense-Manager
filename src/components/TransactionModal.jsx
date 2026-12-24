@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { api } from '../services/api'
+import { createTransaction, updateTransaction } from '../services/outbox'
 import Modal from './Modal'
 import Dropdown from './Dropdown'
 import { useCategories } from '../hooks/useCategories'
@@ -80,9 +80,9 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     if (data.paymentMethod) payload.paymentMethod = data.paymentMethod
     try {
       if (isEdit) {
-        await api.transactions.update(transaction.id, payload)
+        await updateTransaction(transaction, payload)
       } else {
-        await api.transactions.create(payload)
+        await createTransaction(payload)
       }
     } catch (err) {
       setError('root', { message: err.message || 'Failed to save transaction' })

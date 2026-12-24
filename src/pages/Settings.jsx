@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/helpers'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
+import ReminderSettings from '../components/ReminderSettings'
 import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
 
@@ -98,6 +99,8 @@ export default function Settings() {
         <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 
         <AppSettings />
+
+        <ReminderSettings email={user?.email} />
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">

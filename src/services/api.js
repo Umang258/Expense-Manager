@@ -69,6 +69,10 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  reminders: {
+    get: () => request('/reminders'),
+    save: (enabled, timeZone) => request('/reminders', { method: 'PUT', body: JSON.stringify({ enabled, timeZone }) }),
+  },
   auth: {
     login: (email, password) =>
       request('/auth/login', {

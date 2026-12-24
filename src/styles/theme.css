@@ -49,7 +49,7 @@
   --radius-xl: 1.25rem;
 
   /* Font */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
 /* Alternative theme: blue/indigo - uncomment and use .theme-blue on html to switch */

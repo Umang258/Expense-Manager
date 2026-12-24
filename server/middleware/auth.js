@@ -14,6 +14,10 @@ export async function authMiddleware(req, res, next) {
     const decoded = jwt.verify(token, JWT_SECRET)
     const user = await User.findById(decoded.userId).select('-password')
     if (!user) return res.status(401).json({ error: 'User not found' })
+    // Sessions from before a password reset stop working
+    if (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+      return res.status(401).json({ error: 'Invalid or expired token' })
+    }
     req.user = user
     next()
   } catch {

@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { connectDB } from './config/db.js'
+import { configError } from './config/env.js'
 import authRoutes from './routes/auth.js'
 import categoriesRoutes from './routes/categories.js'
 import transactionsRoutes from './routes/transactions.js'
@@ -14,6 +15,12 @@ if (process.env.VERCEL) app.set('trust proxy', 1)
 
 app.use(cors({ origin: ['http://localhost:5173', 'http://127.0.0.1:5173'], credentials: true }))
 app.use(express.json())
+
+// Never serve requests with a missing or publicly known secret
+app.use('/api', (req, res, next) => {
+  if (configError) return res.status(500).json({ error: `Server setup problem: ${configError}` })
+  next()
+})
 
 // Serverless instances start on demand, so make sure the database is connected first
 app.use('/api', async (req, res, next) => {

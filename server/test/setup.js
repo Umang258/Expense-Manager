@@ -48,5 +48,5 @@ export async function startApp() {
     await mongo.stop()
   }
 
-  return { call, signup, stop, randomIp, collection: (name) => mongoose.connection.db.collection(name) }
+  return { base, call, signup, stop, randomIp, collection: (name) => mongoose.connection.db.collection(name) }
 }

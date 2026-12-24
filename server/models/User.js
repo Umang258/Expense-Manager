@@ -9,6 +9,11 @@ const userSchema = new mongoose.Schema(
     resetToken: { type: String, default: null },
     passwordChangedAt: { type: Date, default: null },
     resetTokenExpiry: { type: Date, default: null },
+    reminder: {
+      enabled: { type: Boolean, default: false },
+      timeZone: { type: String },
+      lastSentOn: { type: String }, // the user's local date, such as 2026-01-31
+    },
   },
   { timestamps: true }
 )

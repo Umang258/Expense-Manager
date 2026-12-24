@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
-import { formatCurrency, getMonthlyReport } from '../utils/helpers'
+import { filterByMonth, formatCurrency, getMonthlyReport } from '../utils/helpers'
+import { downloadCsv } from '../utils/transactions'
+import PrintReport from '../components/PrintReport'
 import Layout from '../components/Layout'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis } from 'recharts'
 import { format, subMonths, addMonths } from 'date-fns'
@@ -16,6 +18,17 @@ export default function Reports() {
   const month = viewDate.getMonth() + 1
 
   const report = getMonthlyReport(transactions, year, month)
+  const monthTransactions = filterByMonth(transactions, year, month)
+  const fileName = `expense-report-${format(viewDate, 'yyyy-MM')}`
+
+  const savePdf = () => {
+    // Browsers suggest the page title as the PDF's file name
+    const title = document.title
+    window.addEventListener('afterprint', () => (document.title = title), { once: true })
+    document.title = fileName
+    window.print()
+  }
+
   const categoryData = Object.entries(report.categoryTotals).map(([name, amount], i) => ({
     name,
     value: amount,
@@ -33,7 +46,8 @@ export default function Reports() {
 
   return (
     <Layout>
-      <div className="space-y-8">
+      <PrintReport date={viewDate} email={user?.email} report={report} transactions={monthTransactions} />
+      <div className="space-y-8 print:hidden">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h1 className="text-2xl font-semibold text-app">Monthly Reports</h1>
           <div className="flex items-center gap-2">
@@ -60,6 +74,14 @@ export default function Reports() {
           </div>
         ) : (
           <>
+            <div className="flex gap-2">
+              <button type="button" onClick={savePdf} disabled={monthTransactions.length === 0} className="px-4 py-2.5 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50">
+                Save as PDF
+              </button>
+              <button type="button" onClick={() => downloadCsv(monthTransactions, fileName)} disabled={monthTransactions.length === 0} className="px-4 py-2.5 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50">
+                Export CSV
+              </button>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className={summaryCardClass}>
                 <p className="text-app-muted text-sm font-medium">Total Income</p>

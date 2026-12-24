@@ -24,8 +24,8 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-app">
-      <header className="sticky top-0 z-40 bg-app-elevated border-b border-app-light shadow-app">
+    <div className="min-h-screen bg-app print:bg-white">
+      <header className="print:hidden sticky top-0 z-40 bg-app-elevated border-b border-app-light shadow-app">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             <Link
@@ -65,7 +65,7 @@ export default function Layout({ children }) {
           </div>
         </div>
       </header>
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">{children}</main>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0">{children}</main>
     </div>
   )
 }

@@ -67,6 +67,17 @@ npm run migrate:categories             # preview only
 npm run migrate:categories -- --apply  # make the changes
 ```
 
+## Tests
+
+```bash
+npm test      # runs all tests
+npm run lint
+```
+
+The server tests use a temporary MongoDB, downloaded on the first run, and a fake mail server. They never touch your real database. To use a MongoDB you already have installed, set `MONGOMS_SYSTEM_BINARY` to the path of `mongod`.
+
+GitHub runs the same checks on every pull request.
+
 ## Deploy to Vercel
 
 Vercel serves the frontend and runs the backend as a function (`api/index.js`), so both share one address. The database must be hosted online, for example on MongoDB Atlas.

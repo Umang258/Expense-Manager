@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
-import { rateLimit } from 'express-rate-limit'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import User from '../models/User.js'
 import { JWT_SECRET } from '../config/env.js'
+import { MongoRateLimitStore } from '../config/rateLimitStore.js'
 import { emailConfigured, resetLink, sendPasswordResetEmail } from '../services/email.js'
 
 const router = Router()
@@ -17,19 +18,21 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
 // Rejects objects such as { $ne: null } that would act as MongoDB query operators
 const isText = (v) => typeof v === 'string' && v.length > 0
 
-const limiter = (options) =>
+const limiter = (store, limit) =>
   rateLimit({
+    store,
+    limit,
     windowMs: 15 * 60 * 1000,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many attempts. Please try again later.' },
-    ...options,
   })
 
-const loginLimiter = limiter({ limit: 10, skipSuccessfulRequests: true })
-const signupLimiter = limiter({ limit: 20 })
-const forgotLimiter = limiter({ limit: 5 })
-const resetLimiter = limiter({ limit: 10 })
+const loginStore = new MongoRateLimitStore('login')
+const loginLimiter = limiter(loginStore, 10)
+const signupLimiter = limiter(new MongoRateLimitStore('signup'), 20)
+const forgotLimiter = limiter(new MongoRateLimitStore('forgot'), 5)
+const resetLimiter = limiter(new MongoRateLimitStore('reset'), 10)
 
 router.post('/signup', signupLimiter, async (req, res) => {
   try {
@@ -73,6 +76,8 @@ router.post('/login', loginLimiter, async (req, res) => {
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email or password' })
     }
+    // Only failed logins count. Done before replying, as Vercel may pause the function afterwards.
+    await loginStore.decrement(ipKeyGenerator(req.ip))
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' })
     res.json({
       user: { id: user._id, email: user.email, name: user.name },

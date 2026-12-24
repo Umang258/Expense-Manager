@@ -29,7 +29,7 @@ function toDateStr(val) {
   return format(d, 'yyyy-MM-dd')
 }
 
-export default function TransactionModal({ isOpen, onClose, userId, type = 'expense', transaction, onSuccess }) {
+export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, onSuccess }) {
   const isEdit = !!transaction
   const { categories, loading } = useCategories(type)
   const {

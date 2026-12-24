@@ -41,6 +41,18 @@ export const api = {
         body: JSON.stringify({ email, password, name }),
         auth: false,
       }),
+    forgotPassword: (email) =>
+      request('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+        auth: false,
+      }),
+    resetPassword: (token, newPassword) =>
+      request('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, newPassword }),
+        auth: false,
+      }),
   },
   categories: {
     list: (type) => request(`/categories${type ? `?type=${type}` : ''}`),

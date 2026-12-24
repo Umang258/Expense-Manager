@@ -85,6 +85,11 @@ export default function Login() {
                   placeholder="Enter your password"
                   autoComplete="current-password"
                 />
+                <p className="mt-2 text-right text-sm">
+                  <Link to="/forgot-password" className="font-medium hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>
+                    Forgot password?
+                  </Link>
+                </p>
               </div>
 
               <button

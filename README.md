@@ -75,6 +75,9 @@ In the Vercel project settings, add these environment variables:
 
 - `MONGODB_URI` - connection string of the hosted database
 - `JWT_SECRET` - a long random value
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` - mail account that sends password reset emails. For Gmail use `smtp.gmail.com`, `465`, your address and an [app password](https://myaccount.google.com/apppasswords).
+- `EMAIL_FROM` (optional) - sender address, if different from `SMTP_USER`
+- `APP_URL` (optional) - public address used in reset links. Defaults to the project's Vercel production address.
 
 Leave `VITE_API_URL` unset.
 

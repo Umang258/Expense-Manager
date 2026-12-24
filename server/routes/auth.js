@@ -4,9 +4,15 @@ import crypto from 'crypto'
 import { rateLimit } from 'express-rate-limit'
 import User from '../models/User.js'
 import { JWT_SECRET } from '../config/env.js'
+import { emailConfigured, resetLink, sendPasswordResetEmail } from '../services/email.js'
 
 const router = Router()
 const MIN_PASSWORD_LENGTH = 6
+const RESET_TOKEN_LIFETIME = 60 * 60 * 1000
+const RESET_EMAIL_COOLDOWN = 60 * 1000
+
+// Only the hash is stored, so reading the database does not reveal usable tokens
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex')
 
 // Rejects objects such as { $ne: null } that would act as MongoDB query operators
 const isText = (v) => typeof v === 'string' && v.length > 0
@@ -81,19 +87,37 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
   try {
     const { email } = req.body
     if (!isText(email)) return res.status(400).json({ error: 'Email is required' })
+    const logOnly = !emailConfigured && process.env.NODE_ENV === 'development'
+    if (!emailConfigured && !logOnly) {
+      console.error('Password reset needs SMTP_HOST, SMTP_USER and SMTP_PASS')
+      return res.status(503).json({ error: 'Password reset is not available right now' })
+    }
+    const done = { message: 'If that email exists, a reset link has been sent' }
     const user = await User.findOne({ email: email.toLowerCase() })
-    if (!user) {
-      return res.json({ message: 'If that email exists, a reset link has been sent' })
-    }
+    if (!user) return res.json(done)
+    // A link sent moments ago still works, so don't flood the inbox with more
+    const issuedAt = user.resetTokenExpiry ? user.resetTokenExpiry.getTime() - RESET_TOKEN_LIFETIME : 0
+    if (Date.now() - issuedAt < RESET_EMAIL_COOLDOWN) return res.json(done)
+
     const token = crypto.randomBytes(32).toString('hex')
-    user.resetToken = token
-    user.resetTokenExpiry = Date.now() + 3600000
+    user.resetToken = hashToken(token)
+    user.resetTokenExpiry = Date.now() + RESET_TOKEN_LIFETIME
     await user.save({ validateBeforeSave: false })
-    // TODO: email the token to the user. It must never be returned in the response.
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`Password reset token for ${user.email}: ${token}`)
+    // The token must never be returned in the response
+    if (logOnly) {
+      console.log(`Password reset link: ${resetLink(token)}`)
+      return res.json(done)
     }
-    res.json({ message: 'If that email exists, a reset link has been sent' })
+    try {
+      await sendPasswordResetEmail(user.email, token)
+    } catch (err) {
+      console.error('Could not send password reset email:', err.message)
+      // Clear the token so the user can try again straight away
+      user.resetToken = null
+      user.resetTokenExpiry = null
+      await user.save({ validateBeforeSave: false })
+    }
+    res.json(done)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -107,11 +131,13 @@ router.post('/reset-password', resetLimiter, async (req, res) => {
       return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
     }
     const user = await User.findOne({
-      resetToken: token,
+      resetToken: hashToken(token),
       resetTokenExpiry: { $gt: Date.now() },
     })
     if (!user) return res.status(400).json({ error: 'Invalid or expired reset token' })
     user.password = newPassword
+    // Whole seconds, to match the time stored in login tokens
+    user.passwordChangedAt = Math.floor(Date.now() / 1000) * 1000
     user.resetToken = null
     user.resetTokenExpiry = null
     await user.save()

@@ -7,6 +7,7 @@ import categoriesRoutes from './routes/categories.js'
 import transactionsRoutes from './routes/transactions.js'
 import seedRoutes from './routes/seed.js'
 import budgetsRoutes from './routes/budgets.js'
+import recurringRoutes from './routes/recurring.js'
 
 const app = express()
 
@@ -37,5 +38,6 @@ app.use('/api/categories', categoriesRoutes)
 app.use('/api/transactions', transactionsRoutes)
 app.use('/api/seed', seedRoutes)
 app.use('/api/budgets', budgetsRoutes)
+app.use('/api/recurring', recurringRoutes)
 
 export default app

@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/helpers'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
+import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
 
 export default function Settings() {
@@ -91,6 +92,8 @@ export default function Settings() {
             </div>
           </div>
         </section>
+
+        <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 
         <AppSettings />
 

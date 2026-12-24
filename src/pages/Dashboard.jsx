@@ -6,6 +6,9 @@ import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
+import Insights from '../components/Insights'
+import UpcomingPayments from '../components/UpcomingPayments'
+import { useRecurring } from '../hooks/useRecurring'
 import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
@@ -18,6 +21,7 @@ export default function Dashboard() {
   const { transactions, loading, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
   const { budgets, alerts, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
+  const { recurring } = useRecurring(user?.id)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
 
@@ -122,6 +126,9 @@ export default function Dashboard() {
                 <p className="mt-1 text-2xl font-bold text-app-expense">{formatCurrency(thisMonth.totalExpense)}</p>
               </div>
             </div>
+
+            <Insights transactions={transactions} />
+            <UpcomingPayments recurring={recurring} />
 
             {budgets.length > 0 && (
               <section className={statCardClass}>

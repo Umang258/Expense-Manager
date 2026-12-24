@@ -1,0 +1,15 @@
+export const PAYMENT_METHODS = [
+  'Cash',
+  'UPI',
+  'Paytm',
+  'Google Pay',
+  'PhonePe',
+  'BHIM',
+  'Amazon Pay',
+  'Credit Card',
+  'Debit Card',
+  'Net Banking',
+  'Bank Transfer',
+  'Cheque',
+  'Other',
+]

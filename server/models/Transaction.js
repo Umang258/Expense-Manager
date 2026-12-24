@@ -10,10 +10,16 @@ const transactionSchema = new mongoose.Schema(
     note: { type: String, default: '' },
     date: { type: Date, required: true },
     paymentMethod: { type: String, default: '' },
+    // Set on transactions added by a recurring payment
+    recurringKey: { type: String },
   },
   { timestamps: true }
 )
 
 transactionSchema.index({ userId: 1, date: -1 })
+transactionSchema.index(
+  { recurringKey: 1 },
+  { unique: true, partialFilterExpression: { recurringKey: { $type: 'string' } } }
+)
 
 export default mongoose.model('Transaction', transactionSchema)

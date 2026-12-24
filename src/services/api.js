@@ -97,6 +97,28 @@ export const api = {
         method: 'POST',
       }),
   },
+  recurring: {
+    list: () => request('/recurring'),
+    create: (data) =>
+      request('/recurring', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (id, data) =>
+      request(`/recurring/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    delete: (id) =>
+      request(`/recurring/${id}`, {
+        method: 'DELETE',
+      }),
+    run: (today) =>
+      request('/recurring/run', {
+        method: 'POST',
+        body: JSON.stringify({ today }),
+      }),
+  },
   budgets: {
     list: (year, month) => {
       const params = new URLSearchParams()

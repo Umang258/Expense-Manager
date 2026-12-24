@@ -5,22 +5,7 @@ import Modal from './Modal'
 import Dropdown from './Dropdown'
 import { useCategories } from '../hooks/useCategories'
 import { format } from 'date-fns'
-
-const PAYMENT_METHODS = [
-  'Cash',
-  'UPI',
-  'Paytm',
-  'Google Pay',
-  'PhonePe',
-  'BHIM',
-  'Amazon Pay',
-  'Credit Card',
-  'Debit Card',
-  'Net Banking',
-  'Bank Transfer',
-  'Cheque',
-  'Other',
-]
+import { PAYMENT_METHODS } from '../utils/constants'
 
 function toDateStr(val) {
   if (!val) return format(new Date(), 'yyyy-MM-dd')

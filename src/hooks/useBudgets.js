@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '../services/api'
+import { addDuePayments } from '../services/recurring'
 
 export function useBudgets(userId, year, month) {
   const [budgets, setBudgets] = useState([])
@@ -14,6 +15,7 @@ export function useBudgets(userId, year, month) {
     }
     setLoading(true)
     try {
+      await addDuePayments(userId)
       const list = await api.budgets.list(year, month)
       setBudgets(list)
     } catch {
@@ -26,6 +28,7 @@ export function useBudgets(userId, year, month) {
   const fetchAlerts = useCallback(async () => {
     if (!userId) return
     try {
+      await addDuePayments(userId)
       const list = await api.budgets.alerts()
       setAlerts(list)
     } catch {

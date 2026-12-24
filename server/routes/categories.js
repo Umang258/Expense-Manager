@@ -2,6 +2,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import Budget from '../models/Budget.js'
 import Category from '../models/Category.js'
+import Recurring from '../models/Recurring.js'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
 
@@ -64,9 +65,9 @@ router.put('/:id', async (req, res) => {
     }
     category.name = name
     await category.save()
-    // Transactions and budgets keep their own copy of the name
+    // Transactions, budgets and recurring payments keep their own copy of the name
     const change = [{ userId: req.user._id, categoryId: category._id }, { categoryName: name }]
-    await Promise.all([Transaction.updateMany(...change), Budget.updateMany(...change)])
+    await Promise.all([Transaction, Budget, Recurring].map((Model) => Model.updateMany(...change)))
     res.json(toJson(category))
   } catch (err) {
     res.status(500).json({ error: err.message })

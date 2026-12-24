@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '../services/api'
+import { addDuePayments } from '../services/recurring'
 
 export function useTransactions(userId) {
   const [transactions, setTransactions] = useState([])
@@ -15,6 +16,7 @@ export function useTransactions(userId) {
     setLoading(true)
     setError(null)
     try {
+      await addDuePayments(userId)
       const list = await api.transactions.list()
       setTransactions(list)
     } catch (err) {

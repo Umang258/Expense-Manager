@@ -30,7 +30,7 @@ export default function Layout({ children }) {
           <div className="flex items-center justify-between h-16">
             <Link
               to="/"
-              className="font-bold text-lg"
+              className="font-bold text-base sm:text-lg leading-tight"
               style={{ color: 'hsl(var(--color-primary))' }}
             >
               Expense Manager
@@ -40,6 +40,7 @@ export default function Layout({ children }) {
                 <Link
                   key={item.path}
                   to={item.path}
+                  aria-label={item.label}
                   className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     location.pathname === item.path
                       ? 'text-white'
@@ -51,13 +52,13 @@ export default function Layout({ children }) {
                   <span className="hidden sm:inline">{item.label}</span>
                 </Link>
               ))}
-              <div className="ml-2 pl-2 border-l border-app-light">
+              <div className="ml-1 pl-1 sm:ml-2 sm:pl-2 border-l border-app-light">
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-app-muted hover:text-app hover:bg-app-muted transition-colors"
+                  className="flex items-center gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-sm text-app-muted hover:text-app hover:bg-app-muted transition-colors"
                 >
-                  <span className="hidden sm:inline">Logout</span>
-                  <span className="text-xs text-app-subtle truncate max-w-[120px]">({user?.email})</span>
+                  <span>Logout</span>
+                  <span className="hidden sm:inline text-xs text-app-subtle truncate max-w-[120px]">({user?.email})</span>
                 </button>
               </div>
             </nav>

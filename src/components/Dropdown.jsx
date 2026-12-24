@@ -10,6 +10,7 @@ export default function Dropdown({
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
+  const listRef = useRef(null)
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? placeholder
 
@@ -22,6 +23,11 @@ export default function Dropdown({
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  // Inside a scrolling form the list can open below the visible part
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
 
   const handleSelect = (opt) => {
     onChange(opt.value)
@@ -62,6 +68,7 @@ export default function Dropdown({
 
       {open && (
         <div
+          ref={listRef}
           className="absolute z-50 w-full mt-1.5 py-1.5 rounded-xl bg-app-elevated border border-app-light shadow-app-lg overflow-y-auto max-h-60 animate-in fade-in slide-in-from-top-1 duration-150"
           role="listbox"
           style={{ boxShadow: '0 10px 40px -10px rgb(0 0 0 / 0.15)' }}

@@ -6,6 +6,7 @@ import { api } from '../services/api'
 import { formatCurrency } from '../utils/helpers'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
+import CategoryManager from '../components/CategoryManager'
 
 export default function Settings() {
   const { user } = useAuth()
@@ -13,44 +14,10 @@ export default function Settings() {
   const { categories: expenseCategories, refetch: refetchExpense } = useCategories('expense')
   const { categories: incomeCategories, refetch: refetchIncome } = useCategories('income')
   const { budgets, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
-  const [newExpenseCat, setNewExpenseCat] = useState('')
-  const [newIncomeCat, setNewIncomeCat] = useState('')
   const [loading, setLoading] = useState(false)
   const [seeding, setSeeding] = useState(false)
   const [budgetCategory, setBudgetCategory] = useState('')
   const [budgetAmount, setBudgetAmount] = useState('')
-
-  const handleAddExpenseCategory = async (e) => {
-    e.preventDefault()
-    const name = newExpenseCat.trim()
-    if (!name) return
-    setLoading(true)
-    try {
-      await api.categories.create(name, 'expense')
-      setNewExpenseCat('')
-      refetchExpense()
-    } catch (err) {
-      alert('Error adding category: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleAddIncomeCategory = async (e) => {
-    e.preventDefault()
-    const name = newIncomeCat.trim()
-    if (!name) return
-    setLoading(true)
-    try {
-      await api.categories.create(name, 'income')
-      setNewIncomeCat('')
-      refetchIncome()
-    } catch (err) {
-      alert('Error adding category: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const handleAddBudget = async (e) => {
     e.preventDefault()
@@ -124,7 +91,7 @@ export default function Settings() {
           </div>
         </section>
 
-        <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
+        <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Budget Limits</h2>
             <p className="text-sm text-app-muted mt-0.5">Set monthly spending limits per category (current month)</p>
@@ -183,37 +150,7 @@ export default function Settings() {
             <h2 className="text-base font-semibold text-app">Expense Categories</h2>
             <p className="text-sm text-app-muted mt-0.5">Manage categories for expenses</p>
           </div>
-          <div className="p-6">
-            <div className="flex flex-wrap gap-2 mb-4">
-              {expenseCategories.map((c) => (
-                <span
-                  key={c.id}
-                  className="px-3 py-1.5 rounded-full bg-app-expense text-app-expense text-sm font-medium"
-                >
-                  {c.name}
-                </span>
-              ))}
-              {expenseCategories.length === 0 && (
-                <span className="text-app-subtle text-sm">No categories yet. Load defaults or create your own.</span>
-              )}
-            </div>
-            <form onSubmit={handleAddExpenseCategory} className="flex gap-2">
-              <input
-                type="text"
-                value={newExpenseCat}
-                onChange={(e) => setNewExpenseCat(e.target.value)}
-                placeholder="New expense category"
-                className="flex-1 px-4 py-2.5 rounded-xl border border-app bg-app-muted/50 text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.2)] focus:border-[hsl(var(--color-primary))]"
-              />
-              <button
-                type="submit"
-                disabled={loading || !newExpenseCat.trim()}
-                className="px-4 py-2.5 rounded-xl bg-app-primary text-white font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
-              >
-                Add
-              </button>
-            </form>
-          </div>
+          <CategoryManager type="expense" categories={expenseCategories} onChanged={() => { refetchExpense(); refetchBudgets() }} />
         </section>
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
@@ -221,38 +158,7 @@ export default function Settings() {
             <h2 className="text-base font-semibold text-app">Income Categories</h2>
             <p className="text-sm text-app-muted mt-0.5">Manage categories for income</p>
           </div>
-          <div className="p-6">
-            <div className="flex flex-wrap gap-2 mb-4">
-              {incomeCategories.map((c) => (
-                <span
-                  key={c.id}
-                  className="px-3 py-1.5 rounded-full bg-app-income text-app-income text-sm font-medium"
-                >
-                  {c.name}
-                </span>
-              ))}
-              {incomeCategories.length === 0 && (
-                <span className="text-app-subtle text-sm">No categories yet. Load defaults or create your own.</span>
-              )}
-            </div>
-            <form onSubmit={handleAddIncomeCategory} className="flex gap-2">
-              <input
-                type="text"
-                value={newIncomeCat}
-                onChange={(e) => setNewIncomeCat(e.target.value)}
-                placeholder="New income category"
-                className="flex-1 px-4 py-2.5 rounded-xl border border-app bg-app-muted/50 text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.2)] focus:border-[hsl(var(--color-primary))]"
-              />
-              <button
-                type="submit"
-                disabled={loading || !newIncomeCat.trim()}
-                className="px-4 py-2.5 rounded-xl text-white font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
-                style={{ backgroundColor: 'hsl(var(--color-primary))' }}
-              >
-                Add
-              </button>
-            </form>
-          </div>
+          <CategoryManager type="income" categories={incomeCategories} onChanged={refetchIncome} />
         </section>
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">

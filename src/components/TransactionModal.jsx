@@ -31,7 +31,12 @@ function toDateStr(val) {
 
 export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, onSuccess }) {
   const isEdit = !!transaction
-  const { categories, loading } = useCategories(type)
+  const { categories: available, loading } = useCategories(type)
+  // Keep showing the transaction's category if it has since been deleted
+  const categories =
+    transaction?.categoryId && !loading && !available.some((c) => c.id === transaction.categoryId)
+      ? [...available, { id: transaction.categoryId, name: transaction.categoryName }]
+      : available
   const {
     register,
     handleSubmit,

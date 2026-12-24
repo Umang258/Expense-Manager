@@ -18,7 +18,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-app-elevated rounded-2xl shadow-app-lg border border-app-light overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-md max-h-full flex flex-col bg-app-elevated rounded-2xl shadow-app-lg border border-app-light overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between px-6 py-4 border-b border-app-light">
           <h2 className="text-lg font-semibold text-app">{title}</h2>
           <button
@@ -31,7 +31,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
             </svg>
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   )

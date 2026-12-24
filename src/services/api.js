@@ -61,6 +61,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ name, type }),
       }),
+    update: (id, name) =>
+      request(`/categories/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name }),
+      }),
+    delete: (id) =>
+      request(`/categories/${id}`, {
+        method: 'DELETE',
+      }),
   },
   transactions: {
     list: (params = {}) => {

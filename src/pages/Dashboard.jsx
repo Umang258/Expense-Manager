@@ -25,6 +25,7 @@ export default function Dashboard() {
   const [filterCategory, setFilterCategory] = useState('')
 
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
+  const balance = transactions.reduce((sum, t) => sum + (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), 0)
   const last6Months = Array.from({ length: 6 }, (_, i) => {
     const d = subMonths(now, 5 - i)
     const r = getMonthlyReport(transactions, d.getFullYear(), d.getMonth() + 1)
@@ -134,15 +135,15 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
               <div className={primaryCardClass} style={{ background: 'linear-gradient(135deg, hsl(var(--color-primary)) 0%, hsl(var(--color-secondary)) 100%)' }}>
-                <p className="text-white/90 text-sm font-medium">Balance</p>
-                <p className="mt-1 text-2xl font-bold">{formatCurrency(thisMonth.totalIncome - thisMonth.totalExpense)}</p>
+                <p className="text-white/90 text-sm font-medium">Current Balance</p>
+                <p className="mt-1 text-2xl font-bold">{formatCurrency(balance)}</p>
               </div>
               <div className={statCardClass}>
-                <p className="text-app-muted text-sm font-medium">Income</p>
+                <p className="text-app-muted text-sm font-medium">Income This Month</p>
                 <p className="mt-1 text-2xl font-bold text-app-income">{formatCurrency(thisMonth.totalIncome)}</p>
               </div>
               <div className={statCardClass}>
-                <p className="text-app-muted text-sm font-medium">Expenses</p>
+                <p className="text-app-muted text-sm font-medium">Expenses This Month</p>
                 <p className="mt-1 text-2xl font-bold text-app-expense">{formatCurrency(thisMonth.totalExpense)}</p>
               </div>
             </div>
@@ -175,7 +176,7 @@ export default function Dashboard() {
             )}
 
             <section className={statCardClass}>
-              <h2 className="text-base font-semibold text-app mb-4">This Month Overview</h2>
+              <h2 className="text-base font-semibold text-app mb-4">Last 6 Months</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={last6Months}>
@@ -189,7 +190,7 @@ export default function Dashboard() {
               </div>
             </section>
 
-            <section className={statCardClass + ' overflow-hidden'}>
+            <section className={statCardClass}>
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 p-4 border-b border-app-light">
                 <h2 className="text-base font-semibold text-app">Recent Transactions</h2>
                 <div className="flex flex-wrap gap-2">

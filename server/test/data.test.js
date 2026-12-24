@@ -19,6 +19,38 @@ test('categories are private', async () => {
   assert.deepEqual((await as(bob)('GET', '/categories')).body, [])
 })
 
+test('renaming a category updates its transactions and budgets', async () => {
+  const cat = await addCategory(alice, 'Fod')
+  const ref = { categoryId: cat.id, categoryName: 'Fod' }
+  const tx = await as(alice)('POST', '/transactions', { type: 'expense', amount: 5, ...ref, date: '2020-01-02' })
+  const budget = await as(alice)('POST', '/budgets', { ...ref, amount: 50 })
+  const path = `/categories/${cat.id}`
+
+  assert.equal((await as(bob)('PUT', path, { name: 'Mine' })).status, 404)
+  assert.equal((await as(alice)('PUT', path, { name: '  ' })).status, 400)
+  assert.equal((await as(alice)('PUT', path, { name: 'secret' })).status, 409, 'name already used')
+  assert.equal((await as(alice)('PUT', path, { name: 'fod' })).status, 200, 'can change only the case')
+  assert.equal((await as(alice)('PUT', path, { name: ' Snacks ' })).body.name, 'Snacks')
+
+  const find = async (url, id) => (await as(alice)('GET', url)).body.find((x) => x.id === id)
+  assert.equal((await find('/transactions', tx.body.id)).categoryName, 'Snacks')
+  assert.equal((await find('/budgets', budget.body.id)).categoryName, 'Snacks')
+
+  assert.equal((await as(bob)('DELETE', path)).status, 404)
+  assert.equal((await as(alice)('DELETE', path)).status, 200)
+  assert.equal(await find('/categories', cat.id), undefined)
+  assert.equal(await find('/budgets', budget.body.id), undefined, 'its budget is removed')
+  assert.equal((await find('/transactions', tx.body.id)).categoryName, 'Snacks', 'transactions are kept')
+  assert.equal((await as(alice)('DELETE', path)).status, 404)
+  assert.equal((await as(alice)('DELETE', '/categories/nonsense')).status, 404)
+  await as(alice)('DELETE', `/transactions/${tx.body.id}`)
+})
+
+test('the same category name cannot be added twice for one type', async () => {
+  assert.equal((await as(alice)('POST', '/categories', { name: 'SECRET', type: 'expense' })).status, 409)
+  assert.equal((await as(alice)('POST', '/categories', { name: 'Secret', type: 'income' })).status, 201)
+})
+
 test('default categories are added once, including Other for both types', async () => {
   assert.equal((await as(bob)('POST', '/seed')).body.added, 15)
   assert.equal((await as(bob)('POST', '/seed')).body.added, 0)

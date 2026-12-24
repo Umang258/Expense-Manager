@@ -248,9 +248,9 @@ export default function Dashboard() {
         )}
       </div>
 
-      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} userId={user?.id} type="income" onSuccess={() => { refetch(); refetchBudgets() }} />
-      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} userId={user?.id} type="expense" onSuccess={() => { refetch(); refetchBudgets() }} />
-      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} userId={user?.id} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} type="income" onSuccess={() => { refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} type="expense" onSuccess={() => { refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refetch(); refetchBudgets() }} />
     </Layout>
   )
 }

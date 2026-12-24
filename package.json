@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js && npm test --prefix server"
   },
   "dependencies": {
     "date-fns": "^4.1.0",

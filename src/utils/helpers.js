@@ -4,7 +4,6 @@ import {
   format,
   parseISO,
   isWithinInterval,
-  subMonths,
 } from 'date-fns'
 
 export function formatCurrency(amount) {

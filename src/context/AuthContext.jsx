@@ -3,23 +3,20 @@ import { api } from '../services/api'
 
 const AuthContext = createContext(null)
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+function loadSavedUser() {
+  const saved = localStorage.getItem('user')
+  if (!localStorage.getItem('token') || !saved) return null
+  try {
+    return JSON.parse(saved)
+  } catch {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    return null
+  }
+}
 
-  useEffect(() => {
-    const token = localStorage.getItem('token')
-    const saved = localStorage.getItem('user')
-    if (token && saved) {
-      try {
-        setUser(JSON.parse(saved))
-      } catch {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-      }
-    }
-    setLoading(false)
-  }, [])
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(loadSavedUser)
 
   const signup = async (email, password, displayName) => {
     const { user: u, token } = await api.auth.signup(email, password, displayName)
@@ -48,10 +45,11 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:expired', logout)
   }, [])
 
-  const value = { user, loading, signup, login, logout }
+  const value = { user, signup, login, logout }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')

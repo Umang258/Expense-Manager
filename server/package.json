@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "migrate:categories": "node scripts/migrate-categories.js"
+    "migrate:categories": "node scripts/migrate-categories.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -19,5 +20,9 @@
   },
   "overrides": {
     "qs": "^6.16.3"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
+    "smtp-server": "^3.23.1"
   }
 }

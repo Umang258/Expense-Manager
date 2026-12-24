@@ -5,6 +5,7 @@ import { filterByMonth, formatCurrency, getMonthlyReport } from '../utils/helper
 import { tooltipProps } from '../utils/chart'
 import { downloadCsv } from '../utils/transactions'
 import PrintReport from '../components/PrintReport'
+import CategoryBreakdown from '../components/CategoryBreakdown'
 import Layout from '../components/Layout'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis } from 'recharts'
 import { format, subMonths, addMonths } from 'date-fns'
@@ -141,27 +142,11 @@ export default function Reports() {
 
             <section className={cardClass}>
               <h2 className="text-base font-semibold text-app p-4 border-b border-app-light">Category Breakdown</h2>
-              <div className="divide-y divide-app-light">
-                {Object.entries(report.categoryTotals).length === 0 ? (
-                  <div className="p-12 text-center text-app-muted">No expenses this month</div>
-                ) : (
-                  Object.entries(report.categoryTotals)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([name, amount]) => {
-                      const pct = report.totalExpense > 0 ? (amount / report.totalExpense) * 100 : 0
-                      return (
-                        <div key={name} className="flex items-center gap-4 px-4 py-3.5">
-                          <span className="font-medium text-app flex-1">{name}</span>
-                          <span className="text-app-muted">{formatCurrency(amount)}</span>
-                          <span className="text-sm text-app-subtle w-12 text-right">{pct.toFixed(1)}%</span>
-                          <div className="w-24 h-2 bg-app-muted rounded-full overflow-hidden">
-                            <div className="h-full rounded-full" style={{ width: `${Math.min(pct, 100)}%`, backgroundColor: 'hsl(var(--color-primary))' }} />
-                          </div>
-                        </div>
-                      )
-                    })
-                )}
-              </div>
+              {report.totalExpense === 0 ? (
+                <div className="p-12 text-center text-app-muted">No expenses this month</div>
+              ) : (
+                <div className="p-4 sm:p-6"><CategoryBreakdown report={report} /></div>
+              )}
             </section>
           </>
         )}

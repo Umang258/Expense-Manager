@@ -74,6 +74,56 @@ test('transactions can be managed only by their owner', async () => {
   assert.equal((await as(alice)('DELETE', path)).status, 200)
 })
 
+test('budgets carry over until changed or removed', async () => {
+  const cat = await addCategory(bob, 'Books')
+  const ref = { categoryId: cat.id, categoryName: 'Books' }
+  const save = (amount, year, month) => as(bob)('POST', '/budgets', { ...ref, amount, year, month })
+  const amounts = async (year, month) =>
+    (await as(bob)('GET', `/budgets?year=${year}&month=${month}`)).body.map((b) => b.amount)
+  await save(100, 2025, 11)
+  await save(300, 2026, 2)
+
+  assert.deepEqual(await amounts(2025, 10), [], 'not before it was set')
+  assert.deepEqual(await amounts(2025, 11), [100])
+  assert.deepEqual(await amounts(2026, 1), [100], 'carries into the next year')
+  assert.deepEqual(await amounts(2026, 2), [300])
+  assert.deepEqual(await amounts(2027, 1), [300])
+
+  const spend = (date) => as(bob)('POST', '/transactions', { type: 'expense', amount: 40, ...ref, date })
+  for (const date of ['2026-02-28', '2026-03-01', '2026-03-31', '2026-04-01']) await spend(date)
+  const [march] = (await as(bob)('GET', '/budgets?year=2026&month=3')).body
+  assert.equal(march.spent, 80, 'counts only that month, including its first and last day')
+
+  assert.equal((await as(bob)('DELETE', `/budgets/${march.id}`)).status, 200)
+  assert.deepEqual(await amounts(2026, 3), [], 'the earlier amount does not come back')
+})
+
+test('the overall budget covers every category', async () => {
+  const [one, two] = [await addCategory(bob, 'One'), await addCategory(bob, 'Two')]
+  const month = '?year=2024&month=5'
+  const save = (body) => as(bob)('POST', '/budgets', { year: 2024, month: 5, ...body })
+  const overall = await save({ categoryId: null, amount: 100 })
+  assert.equal((await save({ categoryId: null, amount: 200 })).body.id, overall.body.id)
+  await save({ categoryId: one.id, categoryName: 'One', amount: 500 })
+  for (const c of [one, two]) {
+    await as(bob)('POST', '/transactions', { type: 'expense', amount: 90, categoryId: c.id, categoryName: c.name, date: '2024-05-10' })
+  }
+  await as(bob)('POST', '/transactions', { type: 'income', amount: 999, categoryId: one.id, categoryName: 'x', date: '2024-05-10' })
+
+  const list = (await as(bob)('GET', `/budgets${month}`)).body
+  assert.deepEqual(list.map((b) => [b.categoryName, b.spent]), [['Total spending', 180], ['One', 90]])
+  const alerts = (await as(bob)('GET', `/budgets/alerts${month}`)).body
+  assert.deepEqual(alerts.map((a) => [a.categoryName, a.type]), [['Total spending', 'warning']])
+
+  await as(bob)('DELETE', `/categories/${one.id}`)
+  assert.deepEqual((await as(bob)('GET', `/budgets${month}`)).body.map((b) => b.categoryName), ['Total spending'])
+  assert.equal((await as(alice)('DELETE', `/budgets/${overall.body.id}`)).status, 404)
+  assert.equal((await as(bob)('DELETE', `/budgets/${overall.body.id}`)).status, 200)
+  for (const categoryId of [undefined, '', 'x', { $ne: null }]) {
+    assert.equal((await save({ categoryId, categoryName: 'x', amount: 5 })).status, 400)
+  }
+})
+
 test('budgets track spending and raise alerts', async () => {
   const cat = await addCategory(alice, 'Travel')
   const budget = { categoryId: cat.id, categoryName: 'Travel' }

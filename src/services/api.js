@@ -120,12 +120,7 @@ export const api = {
       }),
   },
   budgets: {
-    list: (year, month) => {
-      const params = new URLSearchParams()
-      if (year) params.set('year', year)
-      if (month) params.set('month', month)
-      return request(`/budgets${params.toString() ? `?${params}` : ''}`)
-    },
+    list: (year, month) => request(`/budgets?${new URLSearchParams({ year, month })}`),
     create: (data) =>
       request('/budgets', {
         method: 'POST',
@@ -135,6 +130,6 @@ export const api = {
       request(`/budgets/${id}`, {
         method: 'DELETE',
       }),
-    alerts: () => request('/budgets/alerts'),
+    alerts: (year, month) => request(`/budgets/alerts?${new URLSearchParams({ year, month })}`),
   },
 }

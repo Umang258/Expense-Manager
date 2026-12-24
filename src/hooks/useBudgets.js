@@ -29,12 +29,12 @@ export function useBudgets(userId, year, month) {
     if (!userId) return
     try {
       await addDuePayments(userId)
-      const list = await api.budgets.alerts()
+      const list = await api.budgets.alerts(year, month)
       setAlerts(list)
     } catch {
       setAlerts([])
     }
-  }, [userId])
+  }, [userId, year, month])
 
   useEffect(() => {
     fetchBudgets()

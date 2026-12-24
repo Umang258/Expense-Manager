@@ -6,6 +6,8 @@ import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
+import { Link } from 'react-router-dom'
+import CategoryBreakdown from '../components/CategoryBreakdown'
 import Insights from '../components/Insights'
 import UpcomingPayments from '../components/UpcomingPayments'
 import { useRecurring } from '../hooks/useRecurring'
@@ -126,6 +128,16 @@ export default function Dashboard() {
                 <p className="mt-1 text-2xl font-bold text-app-expense">{formatCurrency(thisMonth.totalExpense)}</p>
               </div>
             </div>
+
+            {thisMonth.totalExpense > 0 && (
+              <section className={statCardClass}>
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <h2 className="text-base font-semibold text-app">Spending This Month</h2>
+                  <Link to="/reports" className="text-sm font-medium text-app-primary hover:underline">See report</Link>
+                </div>
+                <CategoryBreakdown report={thisMonth} limit={5} />
+              </section>
+            )}
 
             <Insights transactions={transactions} />
             <UpcomingPayments recurring={recurring} />

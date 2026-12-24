@@ -10,6 +10,8 @@ import AppSettings from '../components/AppSettings'
 import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
 
+const OVERALL = 'overall'
+
 export default function Settings() {
   const { user } = useAuth()
   const now = new Date()
@@ -27,12 +29,12 @@ export default function Settings() {
     const amount = parseFloat(budgetAmount)
     if (!catId || !amount || amount <= 0) return
     const cat = expenseCategories.find((c) => c.id === catId)
-    if (!cat) return
+    if (!cat && catId !== OVERALL) return
     setLoading(true)
     try {
       await api.budgets.create({
-        categoryId: catId,
-        categoryName: cat.name,
+        categoryId: cat ? cat.id : null,
+        categoryName: cat?.name,
         amount,
         year: now.getFullYear(),
         month: now.getMonth() + 1,
@@ -100,7 +102,7 @@ export default function Settings() {
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Budget Limits</h2>
-            <p className="text-sm text-app-muted mt-0.5">Set monthly spending limits per category (current month)</p>
+            <p className="text-sm text-app-muted mt-0.5">Monthly spending limits. They repeat every month until you change or remove them.</p>
           </div>
           <div className="p-6 space-y-4">
             {budgets.length > 0 && (
@@ -114,6 +116,7 @@ export default function Settings() {
                         onClick={() => handleRemoveBudget(b.id)}
                         className="p-1.5 rounded-lg text-app-muted hover:text-app-expense hover:bg-app-expense/10"
                         title="Remove budget"
+                        aria-label={`Remove budget for ${b.categoryName}`}
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                       </button>
@@ -126,7 +129,10 @@ export default function Settings() {
               <Dropdown
                 value={budgetCategory}
                 onChange={(val) => setBudgetCategory(val)}
-                options={expenseCategories.map((c) => ({ value: c.id, label: c.name }))}
+                options={[
+                  { value: OVERALL, label: 'Total spending (all categories)' },
+                  ...expenseCategories.map((c) => ({ value: c.id, label: c.name })),
+                ]}
                 placeholder="Select category"
                 className="flex-1 min-w-[140px]"
               />
@@ -137,6 +143,7 @@ export default function Settings() {
                 value={budgetAmount}
                 onChange={(e) => setBudgetAmount(e.target.value)}
                 placeholder="Amount"
+                aria-label="Budget amount"
                 className="w-28 px-4 py-2.5 rounded-xl border border-app bg-app-muted/50 text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.2)]"
               />
               <button
@@ -145,7 +152,7 @@ export default function Settings() {
                 className="px-4 py-2.5 rounded-xl text-white font-medium disabled:opacity-50 transition-opacity"
                 style={{ backgroundColor: 'hsl(var(--color-primary))' }}
               >
-                Add Budget
+                Save Budget
               </button>
             </form>
           </div>

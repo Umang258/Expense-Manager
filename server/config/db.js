@@ -1,11 +1,25 @@
 import mongoose from 'mongoose'
 
-export async function connectDB() {
+let pending = null
+
+async function connect() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/expense-manager')
+    if (process.env.VERCEL && !process.env.MONGODB_URI) throw new Error('MONGODB_URI is not set')
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/expense-manager', {
+      serverSelectionTimeoutMS: 8000,
+    })
     console.log('MongoDB connected')
   } catch (err) {
     console.error('MongoDB connection error:', err.message)
-    process.exit(1)
+    throw err
   }
+}
+
+// Reuses the open connection, and shares one attempt between simultaneous requests
+export async function connectDB() {
+  if (mongoose.connection.readyState === 1) return
+  pending ??= connect().finally(() => {
+    pending = null
+  })
+  await pending
 }

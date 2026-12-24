@@ -24,13 +24,14 @@ const DEFAULTS = [
 
 router.post('/', authMiddleware, async (req, res) => {
   try {
-    const existing = await Category.find({})
-    const existingNames = new Set(existing.map((c) => c.name.toLowerCase()))
+    const existing = await Category.find({ userId: req.user._id })
+    const key = (name, type) => `${type}:${name.toLowerCase()}`
+    const existingKeys = new Set(existing.map((c) => key(c.name, c.type)))
     let added = 0
     for (const { name, type } of DEFAULTS) {
-      if (existingNames.has(name.toLowerCase())) continue
-      await Category.create({ name, type })
-      existingNames.add(name.toLowerCase())
+      if (existingKeys.has(key(name, type))) continue
+      await Category.create({ userId: req.user._id, name, type })
+      existingKeys.add(key(name, type))
       added++
     }
     res.json({ added })

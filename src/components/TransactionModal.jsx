@@ -23,7 +23,7 @@ const PAYMENT_METHODS = [
 ]
 
 function toDateStr(val) {
-  if (!val) return new Date().toISOString().slice(0, 10)
+  if (!val) return format(new Date(), 'yyyy-MM-dd')
   if (typeof val === 'string') return val.slice(0, 10)
   const d = val?.toDate ? val.toDate() : new Date(val)
   return format(d, 'yyyy-MM-dd')
@@ -37,6 +37,7 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
     handleSubmit,
     reset,
     setValue,
+    setError,
     watch,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -46,7 +47,7 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
       categoryId: '',
       categoryName: '',
       note: '',
-      date: new Date().toISOString().slice(0, 10),
+      date: format(new Date(), 'yyyy-MM-dd'),
       paymentMethod: '',
     },
   })
@@ -69,7 +70,7 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
         categoryId: '',
         categoryName: '',
         note: '',
-        date: new Date().toISOString().slice(0, 10),
+        date: format(new Date(), 'yyyy-MM-dd'),
         paymentMethod: '',
       })
     }
@@ -87,10 +88,15 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
       date: data.date,
     }
     if (data.paymentMethod) payload.paymentMethod = data.paymentMethod
-    if (isEdit) {
-      await api.transactions.update(transaction.id, payload)
-    } else {
-      await api.transactions.create(payload)
+    try {
+      if (isEdit) {
+        await api.transactions.update(transaction.id, payload)
+      } else {
+        await api.transactions.create(payload)
+      }
+    } catch (err) {
+      setError('root', { message: err.message || 'Failed to save transaction' })
+      return
     }
     reset()
     onSuccess?.()
@@ -156,6 +162,7 @@ export default function TransactionModal({ isOpen, onClose, userId, type = 'expe
             />
           </div>
         )}
+        {errors.root && <p className="text-sm" role="alert" style={{ color: 'hsl(var(--color-error))' }}>{errors.root.message}</p>}
         <div className="flex gap-3 pt-2">
           <button type="button" onClick={handleClose} className={btnSecondary}>Cancel</button>
           <button type="submit" disabled={isSubmitting} className={btnPrimary} style={{ backgroundColor: 'hsl(var(--color-primary))' }}>

@@ -29,6 +29,8 @@ export default function Settings() {
       await api.categories.create(name, 'expense')
       setNewExpenseCat('')
       refetchExpense()
+    } catch (err) {
+      alert('Error adding category: ' + err.message)
     } finally {
       setLoading(false)
     }
@@ -43,6 +45,8 @@ export default function Settings() {
       await api.categories.create(name, 'income')
       setNewIncomeCat('')
       refetchIncome()
+    } catch (err) {
+      alert('Error adding category: ' + err.message)
     } finally {
       setLoading(false)
     }
@@ -67,6 +71,8 @@ export default function Settings() {
       setBudgetCategory('')
       setBudgetAmount('')
       refetchBudgets()
+    } catch (err) {
+      alert('Error saving budget: ' + err.message)
     } finally {
       setLoading(false)
     }

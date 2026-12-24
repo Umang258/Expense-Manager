@@ -51,9 +51,13 @@ export default function Dashboard() {
 
   const handleDelete = async (id) => {
     if (window.confirm('Delete this transaction?')) {
-      await api.transactions.delete(id)
-      refetch()
-      refetchBudgets()
+      try {
+        await api.transactions.delete(id)
+        refetch()
+        refetchBudgets()
+      } catch (err) {
+        alert('Error deleting transaction: ' + err.message)
+      }
     }
   }
 

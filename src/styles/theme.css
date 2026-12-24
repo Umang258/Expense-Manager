@@ -52,6 +52,31 @@
   --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
+/* Dark mode - the class is set by src/utils/theme.js */
+.dark {
+  color-scheme: dark;
+
+  --color-primary-light: 142 40% 16%;
+  --color-success-bg: 142 40% 14%;
+  --color-error: 0 84% 68%;
+  --color-error-bg: 0 40% 16%;
+  --color-warning-bg: 38 40% 15%;
+
+  --color-text: 220 14% 93%;
+  --color-surface-dark: 220 13% 28%;
+  --color-text-muted: 220 10% 68%;
+  --color-text-subtle: 220 9% 56%;
+  --color-border: 220 13% 27%;
+  --color-border-light: 220 14% 21%;
+  --color-bg: 222 20% 9%;
+  --color-bg-elevated: 222 19% 13%;
+  --color-bg-muted: 220 16% 19%;
+
+  --color-income-bg: 142 40% 14%;
+  --color-expense: 0 80% 64%;
+  --color-expense-bg: 0 40% 16%;
+}
+
 /* Alternative theme: blue/indigo - uncomment and use .theme-blue on html to switch */
 .theme-blue {
   --color-primary: 221 83% 53%;

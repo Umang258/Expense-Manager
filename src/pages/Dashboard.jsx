@@ -9,6 +9,7 @@ import TransactionModal from '../components/TransactionModal'
 import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
+import { tooltipProps } from '../utils/chart'
 import { api } from '../services/api'
 
 export default function Dashboard() {
@@ -156,7 +157,7 @@ export default function Dashboard() {
                   <BarChart data={last6Months}>
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="hsl(var(--color-text-subtle))" />
                     <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => formatCurrency(v)} stroke="hsl(var(--color-text-subtle))" />
-                    <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--color-border))' }} />
+                    <Tooltip {...tooltipProps} />
                     <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />
                   </BarChart>

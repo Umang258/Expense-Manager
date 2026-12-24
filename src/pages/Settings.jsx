@@ -6,6 +6,7 @@ import { api } from '../services/api'
 import { formatCurrency } from '../utils/helpers'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
+import AppSettings from '../components/AppSettings'
 import CategoryManager from '../components/CategoryManager'
 
 export default function Settings() {
@@ -90,6 +91,8 @@ export default function Settings() {
             </div>
           </div>
         </section>
+
+        <AppSettings />
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">

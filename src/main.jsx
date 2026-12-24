@@ -2,6 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { initInstall } from './utils/install'
+import { initTheme } from './utils/theme'
+
+initTheme()
+initInstall()
 
 // After a new version is published, an open tab may ask for page files that no
 // longer exist. Reload to get the new version, but not repeatedly.

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { filterByMonth, formatCurrency, getMonthlyReport } from '../utils/helpers'
+import { tooltipProps } from '../utils/chart'
 import { downloadCsv } from '../utils/transactions'
 import PrintReport from '../components/PrintReport'
 import Layout from '../components/Layout'
@@ -111,7 +112,7 @@ export default function Reports() {
                     <BarChart data={last6Months}>
                       <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="hsl(var(--color-text-subtle))" />
                       <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => formatCurrency(v)} stroke="hsl(var(--color-text-subtle))" />
-                      <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--color-border))' }} />
+                      <Tooltip {...tooltipProps} />
                       <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -127,10 +128,10 @@ export default function Reports() {
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={categoryData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={2} dataKey="value" label={({ name }) => name}>
+                        <Pie data={categoryData} stroke="hsl(var(--color-bg-elevated))" cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={2} dataKey="value" label={({ name }) => name}>
                           {categoryData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                         </Pie>
-                        <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--color-border))' }} />
+                        <Tooltip {...tooltipProps} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>

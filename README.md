@@ -67,6 +67,17 @@ npm run migrate:categories             # preview only
 npm run migrate:categories -- --apply  # make the changes
 ```
 
+## Deploy to Vercel
+
+Vercel serves the frontend and runs the backend as a function (`api/index.js`), so both share one address. The database must be hosted online, for example on MongoDB Atlas.
+
+In the Vercel project settings, add these environment variables:
+
+- `MONGODB_URI` - connection string of the hosted database
+- `JWT_SECRET` - a long random value
+
+Leave `VITE_API_URL` unset.
+
 ## Theme
 
 Edit `src/styles/theme.css` to change the color palette. All colors use CSS variables:

@@ -65,7 +65,7 @@ router.post('/', async (req, res) => {
     const budget = await Budget.findOneAndUpdate(
       { userId: req.user._id, categoryId, year: y, month: m },
       { categoryName, amount: Number(amount), year: y, month: m },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     )
 
     res.json({

@@ -57,6 +57,16 @@ Open http://localhost:5173
 
 After signing up, go to **Settings** → **Load Default Categories** to add expense and income categories.
 
+### Upgrading from shared categories
+
+Categories are now private to each user. If your database has data from an older version, back it up and run this before using the app:
+
+```bash
+cd server
+npm run migrate:categories             # preview only
+npm run migrate:categories -- --apply  # make the changes
+```
+
 ## Theme
 
 Edit `src/styles/theme.css` to change the color palette. All colors use CSS variables:

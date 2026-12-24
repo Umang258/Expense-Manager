@@ -43,6 +43,11 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  useEffect(() => {
+    window.addEventListener('auth:expired', logout)
+    return () => window.removeEventListener('auth:expired', logout)
+  }, [])
+
   const value = { user, loading, signup, login, logout }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

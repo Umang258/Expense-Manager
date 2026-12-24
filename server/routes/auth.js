@@ -1,16 +1,38 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
+import { rateLimit } from 'express-rate-limit'
 import User from '../models/User.js'
+import { JWT_SECRET } from '../config/env.js'
 
 const router = Router()
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret'
+const MIN_PASSWORD_LENGTH = 6
 
-router.post('/signup', async (req, res) => {
+// Rejects objects such as { $ne: null } that would act as MongoDB query operators
+const isText = (v) => typeof v === 'string' && v.length > 0
+
+const limiter = (options) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many attempts. Please try again later.' },
+    ...options,
+  })
+
+const loginLimiter = limiter({ limit: 10, skipSuccessfulRequests: true })
+const signupLimiter = limiter({ limit: 20 })
+const forgotLimiter = limiter({ limit: 5 })
+const resetLimiter = limiter({ limit: 10 })
+
+router.post('/signup', signupLimiter, async (req, res) => {
   try {
     const { email, password, name } = req.body
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return res.status(400).json({ error: 'Email and password are required' })
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
     }
     const existing = await User.findOne({ email: email.toLowerCase() })
     if (existing) {
@@ -31,10 +53,10 @@ router.post('/signup', async (req, res) => {
   }
 })
 
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return res.status(400).json({ error: 'Email and password are required' })
     }
     const user = await User.findOne({ email: email.toLowerCase() })
@@ -55,10 +77,10 @@ router.post('/login', async (req, res) => {
   }
 })
 
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', forgotLimiter, async (req, res) => {
   try {
     const { email } = req.body
-    if (!email) return res.status(400).json({ error: 'Email is required' })
+    if (!isText(email)) return res.status(400).json({ error: 'Email is required' })
     const user = await User.findOne({ email: email.toLowerCase() })
     if (!user) {
       return res.json({ message: 'If that email exists, a reset link has been sent' })
@@ -67,16 +89,23 @@ router.post('/forgot-password', async (req, res) => {
     user.resetToken = token
     user.resetTokenExpiry = Date.now() + 3600000
     await user.save({ validateBeforeSave: false })
-    res.json({ message: 'If that email exists, a reset link has been sent', resetToken: token })
+    // TODO: email the token to the user. It must never be returned in the response.
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`Password reset token for ${user.email}: ${token}`)
+    }
+    res.json({ message: 'If that email exists, a reset link has been sent' })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', resetLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body
-    if (!token || !newPassword) return res.status(400).json({ error: 'Token and new password are required' })
+    if (!isText(token) || !isText(newPassword)) return res.status(400).json({ error: 'Token and new password are required' })
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
+    }
     const user = await User.findOne({
       resetToken: token,
       resetTokenExpiry: { $gt: Date.now() },

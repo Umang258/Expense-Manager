@@ -13,11 +13,16 @@ function headers(includeAuth = true) {
 }
 
 async function request(path, options = {}) {
+  const sentToken = options.auth !== false ? getToken() : null
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: { ...headers(options.auth !== false), ...options.headers },
   })
   const data = await res.json().catch(() => ({}))
+  // Session expired. Ignore late replies to requests sent with an older token.
+  if (res.status === 401 && sentToken && sentToken === getToken()) {
+    window.dispatchEvent(new Event('auth:expired'))
+  }
   if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`)
   return data
 }

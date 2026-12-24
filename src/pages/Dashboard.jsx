@@ -3,13 +3,12 @@ import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { useCategories } from '../hooks/useCategories'
 import { useBudgets } from '../hooks/useBudgets'
-import { formatCurrency, formatDate, getMonthlyReport } from '../utils/helpers'
+import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
-import Dropdown from '../components/Dropdown'
+import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { subMonths, format, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns'
-import { parseISO } from 'date-fns'
+import { subMonths, format } from 'date-fns'
 import { api } from '../services/api'
 
 export default function Dashboard() {
@@ -20,9 +19,6 @@ export default function Dashboard() {
   const { budgets, alerts, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
-  const [filterType, setFilterType] = useState('all')
-  const [dateRange, setDateRange] = useState('month')
-  const [filterCategory, setFilterCategory] = useState('')
 
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
   const balance = transactions.reduce((sum, t) => sum + (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), 0)
@@ -31,24 +27,6 @@ export default function Dashboard() {
     const r = getMonthlyReport(transactions, d.getFullYear(), d.getMonth() + 1)
     return { name: format(d, 'MMM yy'), income: r.totalIncome, expense: r.totalExpense }
   })
-
-  const rangeMap = {
-    week: { start: subMonths(now, 0), days: 7 },
-    month: { start: startOfMonth(now), end: endOfMonth(now) },
-    quarter: { start: startOfMonth(subMonths(now, 2)), end: endOfMonth(now) },
-  }
-  const inRange = (t) => {
-    const d = typeof t.date === 'string' ? parseISO(t.date) : (t.date?.toDate?.() ?? new Date(t.date))
-    const r = rangeMap[dateRange]
-    if (!r) return true
-    if (r.days) return d >= new Date(now.getTime() - r.days * 24 * 60 * 60 * 1000)
-    return isWithinInterval(d, { start: r.start, end: r.end })
-  }
-  const recent = transactions
-    .filter((t) => (filterType === 'all' ? true : t.type === filterType))
-    .filter((t) => !filterCategory || t.categoryId === filterCategory)
-    .filter(inRange)
-    .slice(0, 20)
 
   const handleDelete = async (id) => {
     if (window.confirm('Delete this transaction?')) {
@@ -65,10 +43,6 @@ export default function Dashboard() {
   const cardClass = 'rounded-2xl p-6 shadow-app border border-app-light'
   const statCardClass = cardClass + ' bg-app-elevated'
   const primaryCardClass = cardClass + ' text-white'
-  const filterBtn = (t) =>
-    `px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-      filterType === t ? 'text-white' : 'text-app-muted hover:bg-app-muted'
-    }`
   return (
     <Layout>
       <div className="space-y-8">
@@ -190,61 +164,12 @@ export default function Dashboard() {
               </div>
             </section>
 
-            <section className={statCardClass}>
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 p-4 border-b border-app-light">
-                <h2 className="text-base font-semibold text-app">Recent Transactions</h2>
-                <div className="flex flex-wrap gap-2">
-                  {['all', 'income', 'expense'].map((t) => (
-                    <button key={t} onClick={() => setFilterType(t)} className={filterBtn(t)} style={filterType === t ? { backgroundColor: 'hsl(var(--color-primary))' } : {}}>
-                      {t.charAt(0).toUpperCase() + t.slice(1)}
-                    </button>
-                  ))}
-                  <Dropdown
-                    value={filterCategory}
-                    onChange={(val) => setFilterCategory(val)}
-                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
-                    placeholder="All categories"
-                    className="w-auto min-w-[140px]"
-                  />
-                  <Dropdown
-                    value={dateRange}
-                    onChange={(val) => setDateRange(val)}
-                    options={[
-                      { value: 'week', label: 'Last 7 days' },
-                      { value: 'month', label: 'This month' },
-                      { value: 'quarter', label: 'Last 3 months' },
-                    ]}
-                    placeholder="Date range"
-                    className="w-auto min-w-[140px]"
-                  />
-                </div>
-              </div>
-              <div className="divide-y divide-app-light">
-                {recent.length === 0 ? (
-                  <div className="p-12 text-center text-app-muted">No transactions yet</div>
-                ) : (
-                  recent.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-app-muted/50 transition-colors">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-app truncate">{t.categoryName || 'Uncategorized'}</p>
-                        <p className="text-sm text-app-muted truncate">{t.note || formatDate(t.date)}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => { setEditingTransaction(t); setModalType(null) }} className="p-2 rounded-xl text-app-muted hover:text-app-primary hover:bg-app-primary-light transition-colors" title="Edit">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                        </button>
-                        <span className={`font-semibold min-w-[80px] text-right ${t.type === 'income' ? 'text-app-income' : 'text-app-expense'}`}>
-                          {t.type === 'income' ? '+' : '-'}{formatCurrency(t.amount)}
-                        </span>
-                        <button onClick={() => handleDelete(t.id)} className="p-2 rounded-xl text-app-muted hover:text-app-expense hover:bg-app-expense/10 transition-colors" title="Delete">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
+            <TransactionList
+              transactions={transactions}
+              categories={categories}
+              onEdit={(t) => { setEditingTransaction(t); setModalType(null) }}
+              onDelete={handleDelete}
+            />
           </>
         )}
       </div>

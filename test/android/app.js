@@ -47,7 +47,9 @@ try {
   const [device] = await android.devices()
   const open = async () => {
     shell(`am start -W -n ${PKG}/.MainActivity`)
-    const view = await device.webView({ pkg: PKG }, { timeout: 60000 })
+    // By process, or it could still find the one that was just closed
+    const socketName = `webview_devtools_remote_${shell(`pidof ${PKG}`).trim()}`
+    const view = await device.webView({ socketName }, { timeout: 60000 })
     page = await view.page()
     page.setDefaultTimeout(20000)
     page.on('pageerror', (e) => ok(false, 'no page errors', e.message))
@@ -116,7 +118,7 @@ try {
     await page.getByRole('checkbox', { name: /Include names/ }).waitFor()
     await go('Dashboard')
     shell('input keyevent HOME')
-    await until(() => shell('dumpsys alarm').includes(PKG), 'a planned reminder')
+    await until(() => shell('dumpsys alarm').includes(`${PKG}/com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher`), 'a planned reminder')
     await wait(2000)
     adb('root')
     await wait(3000)
@@ -126,8 +128,8 @@ try {
     await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
     shell('settings put global auto_time 0')
     const tomorrow = new Date(Number(shell('date +%s')) * 1000 + 86400000)
-    // Two digits each: month, day, hour, minute, then the year
-    shell(`date ${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}${String(tomorrow.getUTCDate()).padStart(2, '0')}0901${tomorrow.getUTCFullYear()}`)
+    // An hour late, because Android may wait that long. Two digits each: month, day, hour, minute, then the year
+    shell(`date ${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}${String(tomorrow.getUTCDate()).padStart(2, '0')}1005${tomorrow.getUTCFullYear()}`)
     shell('am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1 || true')
     const notes = await until(() => {
       const all = shell('dumpsys notification --noredact')
@@ -148,6 +150,7 @@ try {
 
   // Save a backup through Android's own file window
   await part('backup file', async () => {
+    await privacy()
     await button('Save backup file').click()
     await tap(/^save$/i)
     await page.getByText('Backup saved.').waitFor()

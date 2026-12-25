@@ -43,7 +43,7 @@ export default function ReminderPreferences({ local }) {
         </div>
         {(isNative || canNotify()) && (
           <div className="pt-4 border-t border-app-light">
-            <Check label={isNative ? 'Also send notifications, at 9 in the morning' : 'Also show notifications while the app is open'} checked={settings.notifications} onChange={toggleNotifications} />
+            <Check label={isNative ? 'Also send notifications, between 9 and 10 in the morning' : 'Also show notifications while the app is open'} checked={settings.notifications} onChange={toggleNotifications} />
             {settings.notifications && <Check label="Include names and amounts in notifications" checked={settings.details} onChange={(e) => save({ details: e.target.checked })} />}
             <p className="mt-1 text-app-muted">{isNative ? 'They also arrive while the app is closed, for up to two weeks after you last used it.' : "They arrive while the app is open, also in the background. A website can't send them after it is closed."}</p>
           </div>

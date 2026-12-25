@@ -9,7 +9,7 @@ import { buildReminders } from '../utils/reminders'
 // Android shows notifications while the app is closed only if they were planned earlier.
 // So each time the app is left, the reminders for the coming days are worked out in advance.
 const DAYS = 14
-const HOUR = 9
+const HOUR = 9 // Android may show them up to an hour later, to save battery
 const FIRST_ID = 1000
 const PLANNED = 'plannedReminders' // [{ at, keys }]
 const DONE = 'notified'

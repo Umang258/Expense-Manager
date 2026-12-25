@@ -1,49 +1,30 @@
-import { FREQUENCIES, isDay, nextDay } from '../../server/utils/recurrence.js'
+import { format } from 'date-fns'
+import { FREQUENCIES, nextDay } from '../../server/utils/recurrence.js'
 import { DEFAULT_CATEGORIES } from '../../server/utils/defaultCategories.js'
 import { fromMinor, toMinor } from '../utils/money.js'
+import { cardStatus } from './creditCard.js'
 import { newId, transact } from './db.js'
+import { goals, people } from './planning.js'
+import { fail, find, newestFirst, openAccounts, pickAccount, readAmount, readDay, text } from './shared.js'
 
 // Does the same job as the server, with the same methods and results, but keeps
 // everything on this device. Amounts are stored in whole paise (amountMinor).
 
 export const ACCOUNT_TYPES = ['cash', 'bank', 'card', 'savings', 'investment', 'wallet']
+export const LOCAL_FREQUENCIES = ['daily', ...FREQUENCIES]
+const MAX_INTERVAL = 365
 const OVERALL_NAME = 'Total spending'
 
-const text = (v) => (typeof v === 'string' ? v.trim() : '')
 const byName = (a, b) => a.name.localeCompare(b.name)
-const fail = (message) => {
-  throw new Error(message)
-}
-
-function readAmount(value) {
-  const minor = toMinor(value)
-  return minor > 0 ? minor : fail('Amount must be positive')
-}
-
-function readDay(value) {
-  const day = String(value ?? '').slice(0, 10)
-  return isDay(day) ? day : fail('A valid date is required')
-}
-
-const find = async (db, store, id, what) => (id && (await db.get(store, id))) || fail(`${what} not found`)
 
 // How much a transaction changes the balance of an account
 export function effect(t, accountId) {
   if (t.type === 'transfer') return (t.toAccountId === accountId ? t.amountMinor : 0) - (t.accountId === accountId ? t.amountMinor : 0)
   if (t.accountId !== accountId) return 0
-  return t.type === 'expense' ? -t.amountMinor : t.amountMinor // adjustments can be negative
+  return t.type === 'expense' ? -t.amountMinor : t.amountMinor // adjustments and loans can be negative
 }
 
 const balanceOf = (account, transactions) => transactions.reduce((sum, t) => sum + effect(t, account.id), account.openingMinor)
-
-const openAccounts = (accounts) => accounts.filter((a) => !a.closed).sort((a, b) => (a.id < b.id ? -1 : 1))
-
-// Uses the chosen account, or the oldest open one
-async function pickAccount(db, id, currentId) {
-  if (!id) return openAccounts(await db.getAll('accounts'))[0] ?? fail('Add an account first')
-  const account = await find(db, 'accounts', id, 'Account')
-  return account.closed && id !== currentId ? fail(`${account.name} is closed`) : account
-}
 
 // A category that has since been deleted can stay on a record that already uses it
 async function pickCategory(db, id, type, current) {
@@ -68,16 +49,50 @@ const transactionJson = (t, accounts) => ({
   recurring: Boolean(t.recurringKey),
 })
 
-const recurringJson = ({ amountMinor, added, ...r }) => ({ ...r, amount: fromMinor(amountMinor), nextDay: nextDay({ ...r, added }) })
+const recurringJson = ({ amountMinor, added, ...r }) => ({
+  ...r,
+  categoryName: r.type === 'transfer' ? 'Transfer' : r.categoryName,
+  interval: r.interval ?? 1,
+  paused: Boolean(r.paused),
+  amount: fromMinor(amountMinor),
+  nextDay: r.paused ? null : nextDay({ ...r, added }),
+})
 
-const newestFirst = (a, b) => b.day.localeCompare(a.day) || (a.id < b.id ? 1 : -1)
+// Credit cards can have a limit and the days of the month for the statement and payment
+function readCard(data) {
+  if (data.type !== 'card') return {}
+  const readDayOfMonth = (value) => {
+    if (!value) return null
+    const day = Number(value)
+    return Number.isInteger(day) && day >= 1 && day <= 31 ? day : fail('Days must be between 1 and 31')
+  }
+  const statementDay = readDayOfMonth(data.statementDay)
+  const dueDay = readDayOfMonth(data.dueDay)
+  if (Boolean(statementDay) !== Boolean(dueDay)) fail('Enter both the statement day and the payment day, or neither')
+  return { limitMinor: data.limit ? readAmount(data.limit) : null, statementDay, dueDay }
+}
+
+function cardJson(account, transactions, today) {
+  if (account.type !== 'card') return null
+  const changes = transactions.map((t) => ({ day: t.day, minor: effect(t, account.id) })).filter((c) => c.minor !== 0)
+  const { outstandingMinor, availableMinor, amountDueMinor, ...dates } = cardStatus(account, changes, today)
+  return {
+    limit: account.limitMinor ? fromMinor(account.limitMinor) : null,
+    statementDay: account.statementDay ?? null,
+    dueDay: account.dueDay ?? null,
+    outstanding: fromMinor(outstandingMinor),
+    available: availableMinor === null ? null : fromMinor(availableMinor),
+    amountDue: amountDueMinor === undefined ? null : fromMinor(amountDueMinor),
+    ...dates,
+  }
+}
 
 const accounts = {
-  list: () =>
+  list: (today = format(new Date(), 'yyyy-MM-dd')) =>
     transact(['accounts', 'transactions'], 'readonly', async (db) => {
       const transactions = await db.getAll('transactions')
       const list = (await db.getAll('accounts')).sort((a, b) => (a.id < b.id ? -1 : 1))
-      return list.map((a) => ({ id: a.id, name: a.name, type: a.type, closed: a.closed, balance: fromMinor(balanceOf(a, transactions)) }))
+      return list.map((a) => ({ id: a.id, name: a.name, type: a.type, closed: a.closed, balance: fromMinor(balanceOf(a, transactions)), card: cardJson(a, transactions, today) }))
     }),
 
   save: (id, data) =>
@@ -87,23 +102,28 @@ const accounts = {
       const taken = (await db.getAll('accounts')).some((a) => a.id !== id && a.name.toLowerCase() === name.toLowerCase())
       if (taken) fail(`You already have an account called "${name}"`)
       if (id) {
-        await db.put('accounts', { ...(await find(db, 'accounts', id, 'Account')), name, type: data.type })
+        await db.put('accounts', { ...(await find(db, 'accounts', id, 'Account')), name, type: data.type, ...readCard(data) })
       } else {
         const openingMinor = toMinor(data.openingBalance || 0) ?? fail('The opening balance is not a valid amount')
-        await db.put('accounts', { id: newId(), name, type: data.type, openingMinor, closed: false })
+        await db.put('accounts', { id: newId(), name, type: data.type, openingMinor, closed: false, ...readCard(data) })
       }
     }),
 
   setClosed: (id, closed) =>
-    transact(['accounts'], 'readwrite', async (db) => {
+    transact(['accounts', 'recurring'], 'readwrite', async (db) => {
       const account = await find(db, 'accounts', id, 'Account')
+      if (closed) {
+        const user = (await db.getAll('recurring')).find((r) => (r.accountId === id || r.toAccountId === id) && nextDay(r))
+        if (user) fail(`A recurring payment uses this account (${user.note || user.categoryName || 'Transfer'}). Change or stop it first.`)
+      }
       if (closed && openAccounts(await db.getAll('accounts')).every((a) => a.id === id)) fail('You need at least one open account')
       await db.put('accounts', { ...account, closed })
     }),
 
   // Everything that changed one account, newest first
   activity: (id) =>
-    transact(['transactions', 'accounts'], 'readonly', async (db) => {
+    transact(['transactions', 'accounts', 'people'], 'readonly', async (db) => {
+      const persons = new Map((await db.getAll('people')).map((p) => [p.id, p.name]))
       const names = new Map((await db.getAll('accounts')).map((a) => [a.id, a.name]))
       const list = (await db.getAll('transactions')).filter((t) => t.accountId === id || t.toAccountId === id)
       return list.sort(newestFirst).map((t) => ({
@@ -111,10 +131,11 @@ const accounts = {
         type: t.type,
         date: t.day,
         note: t.note,
-        title:
-          t.type === 'transfer'
-            ? `${names.get(t.accountId)} to ${names.get(t.toAccountId)}`
-            : t.type === 'adjustment' ? 'Balance adjustment' : t.categoryName,
+        title: {
+          transfer: () => `${names.get(t.accountId)} to ${names.get(t.toAccountId)}`,
+          adjustment: () => 'Balance adjustment',
+          loan: () => `${t.amountMinor < 0 ? 'Paid to' : 'Received from'} ${persons.get(t.personId)}`,
+        }[t.type]?.() ?? t.categoryName,
         amount: fromMinor(effect(t, id)),
       }))
     }),
@@ -237,10 +258,19 @@ const RECURRING_STORES = ['recurring', 'accounts', 'categories']
 async function readRecurring(db, data, type, startDay, current) {
   const endDay = data.endDay ? readDay(data.endDay) : ''
   if (endDay && endDay < startDay) fail('The last date must be after the first date')
+  const account = await pickAccount(db, data.accountId || current?.accountId, current?.accountId)
+  const target = {}
+  if (type === 'transfer') {
+    const toId = data.toAccountId || current?.toAccountId || fail('Choose both accounts')
+    if (toId === account.id) fail('Choose two different accounts')
+    target.toAccountId = (await pickAccount(db, toId, current?.toAccountId)).id
+  } else {
+    Object.assign(target, await pickCategory(db, data.categoryId, type, current))
+  }
   return {
     amountMinor: readAmount(data.amount),
-    accountId: (await pickAccount(db, data.accountId || current?.accountId, current?.accountId)).id,
-    ...(await pickCategory(db, data.categoryId, type, current)),
+    accountId: account.id,
+    ...target,
     note: text(data.note),
     paymentMethod: text(data.paymentMethod),
     endDay,
@@ -257,10 +287,12 @@ const recurring = {
   create: (data) =>
     transact(RECURRING_STORES, 'readwrite', async (db) => {
       const { type, frequency } = data
-      if (!['income', 'expense'].includes(type) || !FREQUENCIES.includes(frequency)) fail('Type and frequency are required')
+      if (!['income', 'expense', 'transfer'].includes(type) || !LOCAL_FREQUENCIES.includes(frequency)) fail('Type and frequency are required')
+      const interval = Number(data.interval ?? 1)
+      if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) fail(`Repeat every 1 to ${MAX_INTERVAL}`)
       const startDay = readDay(data.startDay)
       if (startDay < new Date(Date.now() - 366 * 86400000).toISOString().slice(0, 10)) fail('The first date can be at most a year ago')
-      await db.put('recurring', { id: newId(), type, frequency, startDay, added: 0, ...(await readRecurring(db, data, type, startDay)) })
+      await db.put('recurring', { id: newId(), type, frequency, interval, startDay, added: 0, paused: false, ...(await readRecurring(db, data, type, startDay)) })
     }),
 
   update: (id, data) =>
@@ -271,6 +303,25 @@ const recurring = {
 
   delete: (id) => transact(['recurring'], 'readwrite', (db) => db.remove('recurring', id)),
 
+  // Leaves out the next payment only
+  skip: (id) =>
+    transact(['recurring'], 'readwrite', async (db) => {
+      const current = await find(db, 'recurring', id, 'Recurring payment')
+      if (!nextDay(current)) fail('There is no payment left to skip')
+      await db.put('recurring', { ...current, added: current.added + 1 })
+    }),
+
+  // Payments that fell in the pause are left out, not added later
+  setPaused: (id, paused, today) =>
+    transact(['recurring'], 'readwrite', async (db) => {
+      const current = await find(db, 'recurring', id, 'Recurring payment')
+      let { added } = current
+      if (!paused && current.paused) {
+        for (let day = nextDay(current); day && day < today; day = nextDay({ ...current, added })) added++
+      }
+      await db.put('recurring', { ...current, added, paused })
+    }),
+
   // Adds every payment due up to today. The payments and the count of how many were
   // added are saved together, so running it again never adds one twice.
   run: (today) =>
@@ -278,12 +329,15 @@ const recurring = {
       readDay(today)
       let created = 0
       for (const r of await db.getAll('recurring')) {
+        if (r.paused) continue
         let { added } = r
         for (let day = nextDay(r); day && day <= today; day = nextDay({ ...r, added })) {
           await db.put('transactions', {
             id: newId(), type: r.type, amountMinor: r.amountMinor, day, accountId: r.accountId,
-            categoryId: r.categoryId, categoryName: r.categoryName, note: r.note, merchant: '',
-            paymentMethod: r.paymentMethod, recurringKey: `${r.id}:${added}`,
+            ...(r.type === 'transfer'
+              ? { toAccountId: r.toAccountId }
+              : { categoryId: r.categoryId, categoryName: r.categoryName, merchant: '', paymentMethod: r.paymentMethod }),
+            note: r.note, recurringKey: `${r.id}:${added}`,
           })
           added++
           created++
@@ -296,27 +350,32 @@ const recurring = {
 
 const monthKey = (year, month) => `${year}-${String(month).padStart(2, '0')}`
 
-// A budget applies from the month it was set until a later one replaces it
+// Yearly budgets have only the year as their month. A budget applies from the month or
+// year it was set until a later one replaces it.
+const isYearly = (b) => b.month.length === 4
+
 const budgetsFor = (year, month) =>
   transact(['budgets', 'transactions'], 'readonly', async (db) => {
     const current = new Map()
     const key = monthKey(year, month)
-    for (const b of (await db.getAll('budgets')).filter((b) => b.month <= key).sort((a, b) => a.month.localeCompare(b.month))) {
-      current.set(b.categoryId, b)
-    }
-    const expenses = (await db.getAll('transactions')).filter((t) => t.type === 'expense' && t.day.startsWith(key))
+    const periodOf = (b) => (isYearly(b) ? key.slice(0, 4) : key)
+    const saved = (await db.getAll('budgets')).filter((b) => b.month <= periodOf(b)).sort((a, b) => a.month.localeCompare(b.month))
+    for (const b of saved) current.set(`${b.categoryId}:${isYearly(b)}`, b)
+    const expenses = (await db.getAll('transactions')).filter((t) => t.type === 'expense')
     return [...current.values()]
       .map((b) => {
-        const spentMinor = expenses.reduce((sum, t) => sum + (b.categoryId === null || b.categoryId === t.categoryId ? t.amountMinor : 0), 0)
+        const counts = (t) => t.day.startsWith(periodOf(b)) && (b.categoryId === null || b.categoryId === t.categoryId)
+        const spentMinor = expenses.reduce((sum, t) => sum + (counts(t) ? t.amountMinor : 0), 0)
         return { ...b, spentMinor, percentUsed: (spentMinor / b.amountMinor) * 100 }
       })
-      .sort((a, b) => Boolean(a.categoryId) - Boolean(b.categoryId) || a.categoryName.localeCompare(b.categoryName))
+      .sort((a, b) => isYearly(a) - isYearly(b) || Boolean(a.categoryId) - Boolean(b.categoryId) || a.categoryName.localeCompare(b.categoryName))
   })
 
 const budgets = {
   list: async (year, month) =>
     (await budgetsFor(year, month)).map((b) => ({
       id: b.id,
+      period: isYearly(b) ? 'year' : 'month',
       categoryId: b.categoryId,
       categoryName: b.categoryName,
       amount: fromMinor(b.amountMinor),
@@ -327,13 +386,19 @@ const budgets = {
 
   alerts: async (year, month) =>
     (await budgetsFor(year, month))
-      .filter((b) => b.percentUsed >= 80)
-      .map((b) => ({ type: b.percentUsed >= 100 ? 'exceeded' : 'warning', categoryName: b.categoryName, budget: fromMinor(b.amountMinor), spent: fromMinor(b.spentMinor), percentUsed: b.percentUsed })),
+      .filter((b) => b.percentUsed >= 75)
+      .map((b) => ({
+        type: b.percentUsed >= 100 ? 'exceeded' : 'warning',
+        categoryName: isYearly(b) ? `${b.categoryName} (year)` : b.categoryName,
+        budget: fromMinor(b.amountMinor),
+        spent: fromMinor(b.spentMinor),
+        percentUsed: b.percentUsed,
+      })),
 
-  create: ({ categoryId, amount, year, month }) =>
+  create: ({ categoryId, amount, year, month, period }) =>
     transact(['budgets', 'categories'], 'readwrite', async (db) => {
       const category = categoryId === null ? { categoryId, categoryName: OVERALL_NAME } : await pickCategory(db, categoryId, 'expense')
-      const key = monthKey(year, month)
+      const key = period === 'year' ? String(year) : monthKey(year, month)
       await db.put('budgets', { id: `${categoryId ?? 'overall'}:${key}`, month: key, amountMinor: readAmount(amount), ...category })
     }),
 
@@ -341,7 +406,9 @@ const budgets = {
   delete: (id) =>
     transact(['budgets'], 'readwrite', async (db) => {
       const budget = await find(db, 'budgets', id, 'Budget')
-      for (const b of await db.getAll('budgets')) if (b.categoryId === budget.categoryId) await db.remove('budgets', b.id)
+      for (const b of await db.getAll('budgets')) {
+        if (b.categoryId === budget.categoryId && isYearly(b) === isYearly(budget)) await db.remove('budgets', b.id)
+      }
     }),
 }
 
@@ -359,5 +426,7 @@ export const localApi = {
   transactions,
   recurring,
   budgets,
+  goals,
+  people,
   seed: { run: () => transact(['categories'], 'readwrite', seedCategories) },
 }

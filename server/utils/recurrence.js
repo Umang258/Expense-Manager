@@ -18,7 +18,10 @@ export function addDays(day, days) {
 
 // The day of payment number n, counting from 0. Always worked out from the first
 // day, so a payment on the 31st falls on Feb 28 and then goes back to Mar 31.
-export function occurrence(startDay, frequency, n) {
+// Daily payments and intervals (every 2 weeks) are only offered for records on a device.
+export function occurrence(startDay, frequency, count, interval = 1) {
+  const n = count * interval
+  if (frequency === 'daily') return addDays(startDay, n)
   if (frequency === 'weekly') return addDays(startDay, n * 7)
   const [year, month, day] = startDay.split('-').map(Number)
   const months = month - 1 + n * (frequency === 'yearly' ? 12 : 1)
@@ -27,7 +30,7 @@ export function occurrence(startDay, frequency, n) {
 }
 
 // The next payment's day, or null once the last one has passed
-export function nextDay({ startDay, endDay, frequency, added }) {
-  const day = occurrence(startDay, frequency, added)
+export function nextDay({ startDay, endDay, frequency, added, interval }) {
+  const day = occurrence(startDay, frequency, added, interval)
   return endDay && day > endDay ? null : day
 }

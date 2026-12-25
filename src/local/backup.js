@@ -1,12 +1,18 @@
-import { FREQUENCIES, isDay, occurrence } from '../../server/utils/recurrence.js'
+import { isDay, occurrence } from '../../server/utils/recurrence.js'
 import { toMinor } from '../utils/money.js'
-import { ACCOUNT_TYPES } from './api.js'
+import { ACCOUNT_TYPES, LOCAL_FREQUENCIES } from './api.js'
 import { newId, STORES, transact, VERSION } from './db.js'
 
 // Backup files are JSON. A checksum finds damaged files, and a password encrypts them.
 
 const APP = 'expense-manager'
 const ITERATIONS = 600000 // makes guessing the password slow
+
+// Brings data from an older backup up to date, one version at a time. Keep in step with
+// the database upgrades in db.js.
+const UPGRADES = [
+  (data) => ({ ...data, goals: [], goalEntries: [], people: [] }), // version 1 to 2
+]
 
 const encode = (value) => new TextEncoder().encode(value)
 const toBase64 = (buffer) => {
@@ -49,18 +55,31 @@ export function check(data) {
   }
   const all = (store, test) => data[store].every(test) || bad(`some ${store} are damaged`)
   const accountIds = new Set(data.accounts.map((a) => a.id))
+  const personIds = new Set(data.people.map((p) => p.id))
+  const goalIds = new Set(data.goals.map((g) => g.id))
   const isMoneyIn = (v) => v === 'income' || v === 'expense'
 
   if (!data.accounts.some((a) => a.closed === false)) bad('it has no open account')
-  all('accounts', (a) => isText(a.name) && a.name && ACCOUNT_TYPES.includes(a.type) && Number.isSafeInteger(a.openingMinor) && typeof a.closed === 'boolean')
+  const isOptional = (v, test) => v === undefined || v === null || test(v)
+  const isDayOfMonth = (v) => Number.isInteger(v) && v >= 1 && v <= 31
+  all('accounts', (a) =>
+    isText(a.name) && a.name && ACCOUNT_TYPES.includes(a.type) && Number.isSafeInteger(a.openingMinor) && typeof a.closed === 'boolean' &&
+    isOptional(a.limitMinor, isPositive) && isOptional(a.statementDay, isDayOfMonth) && isOptional(a.dueDay, isDayOfMonth))
+  all('people', (p) => isText(p.name) && p.name && Number.isSafeInteger(p.openingMinor) && (p.dueDay === '' || isDay(p.dueDay)))
+  all('goals', (g) => isText(g.name) && g.name && isPositive(g.targetMinor) && (g.deadline === '' || isDay(g.deadline)))
+  all('goalEntries', (e) => goalIds.has(e.goalId) && isDay(e.day) && Number.isSafeInteger(e.amountMinor))
   all('categories', (c) => isText(c.name) && c.name && isMoneyIn(c.type))
-  all('budgets', (b) => (b.categoryId === null || isText(b.categoryId)) && isText(b.categoryName) && /^\d{4}-\d{2}$/.test(b.month) && isPositive(b.amountMinor))
+  all('budgets', (b) => (b.categoryId === null || isText(b.categoryId)) && isText(b.categoryName) && /^\d{4}(-\d{2})?$/.test(b.month) && isPositive(b.amountMinor))
   all('recurring', (r) =>
-    isMoneyIn(r.type) && isPositive(r.amountMinor) && accountIds.has(r.accountId) && isText(r.categoryId) && isText(r.categoryName) &&
-    FREQUENCIES.includes(r.frequency) && isDay(r.startDay) && (r.endDay === '' || isDay(r.endDay)) && Number.isSafeInteger(r.added) && r.added >= 0)
+    isPositive(r.amountMinor) && accountIds.has(r.accountId) &&
+    (r.type === 'transfer'
+      ? accountIds.has(r.toAccountId) && r.toAccountId !== r.accountId
+      : isMoneyIn(r.type) && isText(r.categoryId) && isText(r.categoryName)) &&
+    LOCAL_FREQUENCIES.includes(r.frequency) && isOptional(r.interval, isPositive) && isDay(r.startDay) && (r.endDay === '' || isDay(r.endDay)) && Number.isSafeInteger(r.added) && r.added >= 0)
   all('transactions', (t) => {
     if (!isDay(t.day) || !accountIds.has(t.accountId)) return false
     if (t.type === 'transfer') return isPositive(t.amountMinor) && accountIds.has(t.toAccountId) && t.toAccountId !== t.accountId
+    if (t.type === 'loan') return Number.isSafeInteger(t.amountMinor) && personIds.has(t.personId)
     if (t.type === 'adjustment') return Number.isSafeInteger(t.amountMinor)
     return isMoneyIn(t.type) && isPositive(t.amountMinor) && isText(t.categoryId) && isText(t.categoryName)
   })
@@ -93,7 +112,7 @@ export async function openBackup(contents, password = '') {
   } catch {
     throw new Error('This file is damaged, or is not a backup from this app.')
   }
-  if (file?.app !== APP || !Number.isInteger(file.version)) throw new Error('This is not a backup from this app.')
+  if (file?.app !== APP || !Number.isInteger(file.version) || file.version < 1) throw new Error('This is not a backup from this app.')
   if (file.version > VERSION) throw new Error('This backup is from a newer version of the app. Reload the app to update it, then try again.')
 
   let json = file.data
@@ -109,7 +128,7 @@ export async function openBackup(contents, password = '') {
   } else if (!isText(json) || (await checksum(json)) !== file.checksum) {
     throw new Error('This backup file is damaged. Nothing was changed.')
   }
-  const data = JSON.parse(json)
+  const data = UPGRADES.slice(file.version - 1).reduce((older, upgrade) => upgrade(older), JSON.parse(json))
   check(data)
   return { data, createdAt: file.createdAt }
 }
@@ -128,6 +147,9 @@ export function fromOnlineAccount({ categories, transactions, budgets, recurring
     paymentMethod: item.paymentMethod || '',
   })
   return {
+    goals: [],
+    goalEntries: [],
+    people: [],
     accounts: [account],
     categories: categories.map(({ id, name, type }) => ({ id, name, type })),
     transactions: transactions.map((t) => ({

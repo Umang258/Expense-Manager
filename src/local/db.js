@@ -14,10 +14,13 @@ const MIGRATIONS = [
     // Stops the same recurring payment from being added twice
     transactions.createIndex('recurringKey', 'recurringKey', { unique: true })
   },
+  (db) => {
+    for (const store of ['goals', 'goalEntries', 'people']) db.createObjectStore(store, { keyPath: 'id' })
+  },
 ]
 
 export const VERSION = MIGRATIONS.length
-export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions']
+export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions', 'goals', 'goalEntries', 'people']
 
 let opening = null
 
@@ -32,13 +35,16 @@ function open() {
     request.onsuccess = () => {
       const db = request.result
       // Let a newer version of the app in another tab upgrade the database
-      db.onversionchange = () => db.close()
+      db.onversionchange = () => {
+        db.close()
+        opening = null
+      }
       db.onclose = () => (opening = null)
       resolve(db)
     }
   }).catch((err) => {
     opening = null
-    throw err
+    throw readable(err)
   })
   return opening
 }
@@ -50,7 +56,9 @@ const done = (request) =>
   })
 
 function readable(error) {
-  return error?.name === 'QuotaExceededError' ? new Error('This device is out of storage space. Nothing was changed.') : error
+  if (error?.name === 'QuotaExceededError') return new Error('This device is out of storage space. Nothing was changed.')
+  if (error?.name === 'VersionError') return new Error('The app was updated in another tab. Reload this page.')
+  return error
 }
 
 // Runs an action in one transaction. If any part fails, none of it is saved.

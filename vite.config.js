@@ -82,6 +82,8 @@ function serviceWorker() {
       const html = String(bundle['index.html'].source).replaceAll('\r\n', '\n')
       bundle['index.html'].source = html // the same on every computer, or the hash would differ
       checkPolicy(html)
+      // Only the Android app uses these, and no page of the website asks for them
+      for (const [name, file] of Object.entries(bundle)) if (file.facadeModuleId?.includes('/src/native/')) delete bundle[name]
       const files = Object.keys(bundle)
         .filter((name) => /\.(js|css|woff2)$/.test(name) && !name.startsWith('ocr/'))
         // Fonts for alphabets the app doesn't use are still loaded when needed

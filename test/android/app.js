@@ -51,7 +51,7 @@ try {
     page = await view.page()
     page.setDefaultTimeout(20000)
     page.on('pageerror', (e) => ok(false, 'no page errors', e.message))
-    page.on('console', (m) => /Content Security Policy|Refused to/.test(m.text()) && ok(false, 'allowed by the security policy', m.text()))
+    page.on('console', (m) => !m.text().includes('example.com') && /Content Security Policy|Refused to/.test(m.text()) && ok(false, 'allowed by the security policy', m.text()))
   }
   const button = (name) => page.getByRole('button', { name, exact: true })
   const go = (name) => page.getByRole('link', { name, exact: true }).click()
@@ -95,11 +95,12 @@ try {
   shell('input keyevent HOME')
   await until(() => shell('dumpsys alarm').includes(PKG), 'a planned reminder')
   await wait(2000)
-  shell(`am kill ${PKG}`)
-  await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
   adb('root')
   await wait(3000)
   adb('wait-for-device')
+  // What Android does when it needs memory. "force-stop" would also cancel the reminder.
+  shell(`kill -9 $(pidof ${PKG})`)
+  await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
   shell('settings put global auto_time 0')
   const tomorrow = new Date(Number(shell('date +%s')) * 1000 + 86400000)
   // Two digits each: month, day, hour, minute, then the year

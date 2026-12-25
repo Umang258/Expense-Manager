@@ -36,7 +36,7 @@
 4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders (done, Drive needs the owner's client ID):** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
-7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
+7. **Android and iPhone apps:** the Android app, with notifications while closed, is done. Next: fingerprint unlock in the app, widgets, app icons, background backups, local network companion. Then iPhone.
 8. **The 32-item checklist (done, before phase 7):** see [CHECKLIST.md](CHECKLIST.md).
 
 ## How the lock works
@@ -83,12 +83,23 @@
 5. In Vercel, under Settings, Environment Variables, add `VITE_GOOGLE_CLIENT_ID` with the client ID. Then deploy again. The client ID isn't secret. The client secret isn't needed, so don't add it anywhere.
 6. While the consent screen is in testing, only the test users listed there can connect. Publish it to let everyone use it.
 
+## How the Android app works
+
+- It is this same app in a web view (Capacitor). `npm run build:android` builds it with the mode `android`. `isNative` in `src/services/platform.js` is then true. Code used only there is in `src/native`, and isn't part of the website.
+- The manifest removes the `INTERNET` permission, so Android itself stops the app from going online. The build fails if a package adds it back. Android's own cloud backup and phone-to-phone copy are off too.
+- `DevicePlugin.java` does what a page can't: saving files where the user chooses, printing and PDFs, sharing text, and the colours of the system bars.
+- Reminders are planned for 14 days ahead each time the app is left (`src/native/reminders.js`), because Android can't run the app's code while it is closed. They show no names or amounts unless the user turns that on.
+- `test/android/app.js` uses the app on an emulated phone, and saves pictures of the screens with each run on GitHub.
+- The app's ID, `io.github.umang258.expensemanager`, can't change after people have installed it.
+- Fingerprint unlock doesn't work in the app yet, because web views don't support it.
+
 ## What a website can't do
 
 | Feature | Why | Needs |
 |---|---|---|
 | Home screen widgets, changing the app icon | Not available to websites | Phase 7 |
-| Notifications and scheduled backups while closed | A website only runs while open. Push messages would need our server to know the schedule. | Phase 7 |
+| Notifications while closed | A website only runs while open. Push messages would need our server to know the schedule. | The Android app |
+| Scheduled backups while closed | The same | Phase 7 |
 | Local network companion | A browser can't accept connections from other devices | Phase 7 |
 | Google Drive | Google requires a registered app | A Google Cloud client ID from the owner, see above |
 | Drive backups without a tap | Google gives websites permission for about an hour at a time | Phase 7 |

@@ -38,6 +38,8 @@ async function tap(pattern) {
   }, `a button named ${pattern}`)
   shell(`input tap ${(Number(x1) + Number(x2)) / 2} ${(Number(y1) + Number(y2)) / 2}`)
 }
+// The first file with this name, anywhere the user can save
+const findFile = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
 const inFront = () => shell('dumpsys window | grep -E mCurrentFocus || true')
 
 let page
@@ -154,8 +156,7 @@ try {
     await button('Save backup file').click()
     await tap(/^save$/i)
     await page.getByText('Backup saved.').waitFor()
-    const find = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
-    const file = find('expense-manager-backup-*.json*')
+    const file = findFile('expense-manager-backup-*.json*')
     const backup = JSON.parse(shell(`cat '${file}'`))
     ok(JSON.stringify(backup).includes('grocery') || JSON.stringify(backup).includes('Grocery'), 'the backup file is complete')
   })
@@ -179,7 +180,7 @@ try {
     await tap(/^save$/i)
     await until(() => inFront().includes(PKG), 'the app to come back', 40)
     await page.locator('.print-sheet').waitFor({ state: 'detached' })
-    const pdf = find('expense-report*.pdf*')
+    const pdf = findFile('expense-report*.pdf*')
     adb('pull', pdf, `${OUT}/report.pdf`)
     ok(Boolean(pdf), 'a report can be saved as a PDF')
   })

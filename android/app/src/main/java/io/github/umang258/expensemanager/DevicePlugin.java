@@ -89,9 +89,13 @@ public class DevicePlugin extends Plugin {
         target = null;
     }
 
-    // "Save as PDF" has no margins of its own, so the text would touch the edge of the paper
+    // "Save as PDF" has no margins of its own, so the text would touch the edge of the paper.
+    // The web view reads them in the printer's dots as if there were 72 to an inch, so 500
+    // (half an inch) would become two inches at 300 dots.
     private static PrintAttributes withMargins(PrintAttributes from) {
-        PrintAttributes.Builder to = new PrintAttributes.Builder().setMinMargins(new PrintAttributes.Margins(500, 500, 500, 500)); // half an inch
+        int dots = from.getResolution() == null ? 300 : from.getResolution().getHorizontalDpi();
+        int margin = 500 * 72 / Math.max(72, dots);
+        PrintAttributes.Builder to = new PrintAttributes.Builder().setMinMargins(new PrintAttributes.Margins(margin, margin, margin, margin));
         if (from.getMediaSize() != null) to.setMediaSize(from.getMediaSize());
         if (from.getResolution() != null) to.setResolution(from.getResolution());
         if (from.getColorMode() != 0) to.setColorMode(from.getColorMode());

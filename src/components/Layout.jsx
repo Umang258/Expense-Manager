@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ConnectionBanner from './ConnectionBanner'
+import { amountsHidden, toggleAmounts } from '../utils/privacy'
 import { useOutbox } from '../services/outbox'
 
 const navItems = [
@@ -51,13 +52,13 @@ export default function Layout({ children }) {
             >
               Expense Manager
             </Link>
-            <nav className="flex items-center gap-1">
+            <nav className="flex items-center gap-0.5 sm:gap-1">
               {navItems.filter((item) => !item.localOnly || user?.local).map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
                   aria-label={item.label}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     location.pathname === item.path
                       ? 'text-white'
                       : 'text-app-muted hover:text-app hover:bg-app-muted'
@@ -65,9 +66,22 @@ export default function Layout({ children }) {
                   style={location.pathname === item.path ? { backgroundColor: 'hsl(var(--color-primary))' } : {}}
                 >
                   {item.icon}
-                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="hidden lg:inline">{item.label}</span>
                 </Link>
               ))}
+              <button
+                type="button"
+                onClick={toggleAmounts}
+                aria-pressed={amountsHidden()}
+                aria-label="Hide amounts"
+                title={amountsHidden() ? 'Show amounts' : 'Hide amounts'}
+                className="px-2.5 sm:px-3 py-2.5 rounded-xl text-app-muted hover:text-app hover:bg-app-muted transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0zM2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z" />
+                  {amountsHidden() && <path strokeLinecap="round" strokeWidth={2} d="M4 4l16 16" />}
+                </svg>
+              </button>
               {!user?.local && <div className="ml-1 pl-1 sm:ml-2 sm:pl-2 border-l border-app-light">
                 <button
                   onClick={handleLogout}

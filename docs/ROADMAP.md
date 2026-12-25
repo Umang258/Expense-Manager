@@ -30,12 +30,20 @@
 
 1. **Foundation (done):** on-device database, exact money, accounts, transfers, corrections, use without sign-up, backup files, copying an online account.
 2. **Planning (done):** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
-3. **Security:** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
+3. **Security (done):** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
 4. **Capture:** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out:** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders:** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
 7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
 8. **The 32-item checklist**, checked against the finished app.
+
+## How the lock works
+
+- One random key encrypts all records (AES-256-GCM). Each kind of record is one encrypted block in the `vault` store, and the normal stores are emptied.
+- That key is stored only in encrypted form: once with a key made from the PIN (PBKDF2, 600,000 rounds), and once for fingerprint or face unlock if it is on (WebAuthn `prf`).
+- The open key is only in memory, so closing or reloading the app locks it.
+- Limits: a six-digit PIN can be guessed by someone who copies the browser's files and has strong hardware. A long password can't, in practice. The browser may keep traces of old unencrypted data on disk for a while after the lock is turned on. The wait after wrong attempts only slows down someone using the app itself.
+- Online accounts still keep their sign-in token in browser storage. Moving it to a secure cookie is item 19 of the checklist, in phase 8.
 
 ## What a website can't do
 

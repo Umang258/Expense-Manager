@@ -1,8 +1,10 @@
 import { startOfMonth, endOfMonth, format, parseISO } from 'date-fns'
+import { amountsHidden } from './privacy.js'
 import { sumAmounts } from './money.js'
 import { dateKey } from './transactions.js'
 
 export function formatCurrency(amount) {
+  if (amountsHidden()) return '₹•••'
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',

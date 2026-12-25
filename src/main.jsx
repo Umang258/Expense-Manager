@@ -3,12 +3,15 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { initInstall } from './utils/install'
+import { initPrivacy } from './utils/privacy'
 import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
 import { isLocal } from './services/mode'
 import { setUp } from './local/api'
+import { getLockState, onLockChangedElsewhere, refreshLock } from './local/lock'
 
 initTheme()
+initPrivacy()
 initInstall()
 registerServiceWorker()
 
@@ -23,7 +26,15 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 // Without an account, the database must be there before the first screen opens
-if (isLocal()) await setUp().catch((err) => console.error('Could not open the database:', err.message))
+if (isLocal()) {
+  try {
+    await refreshLock()
+    if (!getLockState().locked) await setUp()
+  } catch (err) {
+    console.error('Could not open the database:', err.message)
+  }
+}
+onLockChangedElsewhere(() => isLocal() && window.location.reload())
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

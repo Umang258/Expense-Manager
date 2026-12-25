@@ -1,7 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import LockScreen from './components/LockScreen'
+import { useAutoLock, useLock } from './hooks/useLock'
+import { amountsHidden, onPrivacyChange } from './utils/privacy'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
@@ -24,6 +27,13 @@ function PageLoading() {
 
 function AppRoutes() {
   const { user } = useAuth()
+  const lock = useLock()
+  const locked = Boolean(user?.local && lock.locked)
+  useAutoLock(Boolean(user?.local && lock.enabled && !lock.locked))
+  // Draws every screen again when amounts are hidden or shown
+  useSyncExternalStore(onPrivacyChange, amountsHidden)
+
+  if (locked) return <LockScreen />
 
   return (
     <Routes>

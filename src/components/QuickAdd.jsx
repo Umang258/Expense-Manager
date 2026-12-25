@@ -25,7 +25,7 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
       await createTransaction({ type: category.type, amount, categoryId: category.id, categoryName: category.name, note, date })
       setText('')
       setChosenId('')
-      setMessage({ text: `Added ${formatCurrency(amount)} to ${category.name}.` })
+      setMessage({ amount, category: category.name })
       onAdded()
     } catch (err) {
       setMessage({ error: true, text: err.message || 'Failed to save transaction' })
@@ -96,7 +96,8 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
           </div>
         )}
         <p role="status" className={message ? `mt-3 text-sm ${message.error ? 'text-app-expense' : 'text-app-muted'}` : 'sr-only'}>
-          {message?.text}
+          {/* Formatted here, so that hiding amounts also hides this one */}
+          {message && (message.text ?? `Added ${formatCurrency(message.amount)} to ${message.category}.`)}
         </p>
       </form>
     </section>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import { useAuth } from '../context/AuthContext'
 import { createBackup, openBackup, replaceAll } from '../local/backup'
+import { useLock } from '../hooks/useLock'
 import { useOutbox } from '../services/outbox'
 import { copyToDevice, hasLocalRecords } from '../services/moveToDevice'
 import { formatDate } from '../utils/helpers'
@@ -44,6 +45,7 @@ function OnlineData({ run, busy }) {
 }
 
 function DeviceData({ run, busy, setMessage }) {
+  const { enabled: encrypted } = useLock()
   const [password, setPassword] = useState('')
   const [file, setFile] = useState(null) // { contents, name } while it needs a password
   const [filePassword, setFilePassword] = useState('')
@@ -82,7 +84,7 @@ function DeviceData({ run, busy, setMessage }) {
     <div className="space-y-6 text-sm text-app">
       <div className="space-y-2">
         <p>Your records are stored only in this browser, on this device. They aren't sent to our server, and we can't recover them for you.</p>
-        <p className="text-app-muted">They aren't encrypted on the device, so anyone who can use this browser can see them. Clearing the browser's data for this site deletes them. Back up often.</p>
+        <p className="text-app-muted">{encrypted ? "They're encrypted with your PIN or password." : "They aren't encrypted on the device, so anyone who can use this browser can see them. Turn on the lock below to encrypt them."} Clearing the browser's data for this site deletes them. Back up often.</p>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
         <h3 className="font-medium">Back up <span className="font-normal text-app-muted">· {lastBackup ? `Last backup ${formatDate(lastBackup)}` : 'No backup yet'}</span></h3>

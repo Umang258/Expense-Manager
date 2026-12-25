@@ -8,6 +8,7 @@ import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
 import DataSettings from '../components/DataSettings'
+import SecuritySettings from '../components/SecuritySettings'
 import ReminderSettings from '../components/ReminderSettings'
 import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
@@ -83,6 +84,8 @@ export default function Settings() {
         <h1 className="text-2xl font-semibold text-app">Settings</h1>
 
         <DataSettings />
+
+        {user?.local && <SecuritySettings />}
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">

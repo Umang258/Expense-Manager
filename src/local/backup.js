@@ -12,6 +12,7 @@ const ITERATIONS = 600000 // makes guessing the password slow
 // the database upgrades in db.js.
 const UPGRADES = [
   (data) => ({ ...data, goals: [], goalEntries: [], people: [] }), // version 1 to 2
+  (data) => data, // version 2 to 3 only changed how records are encrypted on the device
 ]
 
 const encode = (value) => new TextEncoder().encode(value)

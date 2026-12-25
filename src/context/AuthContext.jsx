@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from '../services/api'
 import { setUp } from '../local/api'
+import { getLockState, lockNow, refreshLock } from '../local/lock'
 import { isLocal, setLocal } from '../services/mode'
 import { clearCache } from '../services/deviceStore'
 import { startOutbox } from '../services/outbox'
@@ -44,7 +45,8 @@ export function AuthProvider({ children }) {
 
   // Keeps records on this device from now on, without an account
   const startOnDevice = async () => {
-    await setUp()
+    await refreshLock()
+    if (!getLockState().locked) await setUp()
     navigator.storage?.persist?.().catch(() => {}) // ask the browser not to clear it
     logout()
     setLocal(true)
@@ -54,6 +56,7 @@ export function AuthProvider({ children }) {
   // Records kept on this device are not deleted by this
   const logout = () => {
     setLocal(false)
+    lockNow()
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     // Transactions not sent yet are kept, and are sent when this user signs in again

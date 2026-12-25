@@ -14,6 +14,8 @@ A responsive web application to manage daily expenses and income, compare income
 - Use without an account: records stay on the device and work offline
 - Accounts, transfers and balance corrections (device mode)
 - Savings goals, lending, credit card due dates, yearly budgets and flexible recurring payments (device mode)
+- PIN or password lock that encrypts records, with optional fingerprint or face unlock (device mode)
+- One tap to hide all amounts
 - Backup files, with optional password encryption (device mode)
 - Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
 - Safe to spend today, worked out from the total monthly budget

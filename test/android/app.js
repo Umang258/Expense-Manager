@@ -66,6 +66,26 @@ try {
     await page.getByText(`Added ₹${text.split(' ')[0]}`).waitFor()
   }
 
+  // One problem must not hide the others
+  const part = async (name, steps) => {
+    try {
+      await steps()
+    } catch (err) {
+      ok(false, name, `${err.message}\n${inFront()}`)
+      picture(`failed-${name.replaceAll(' ', '-')}`)
+      // Start again from the dashboard
+      shell(`am force-stop ${PKG}`)
+      await open()
+      const pin = page.getByLabel('PIN', { exact: true })
+      await quick().or(pin).first().waitFor()
+      if (await pin.isVisible()) {
+        await pin.fill('482913')
+        await button('Unlock').click()
+      }
+      await go('Dashboard')
+    }
+  }
+
   await open()
   await quick().waitFor({ timeout: 60000 })
   ok(true, 'opens straight away, without an account')
@@ -75,127 +95,141 @@ try {
   ok(await page.evaluate(() => fetch('https://example.com', { mode: 'no-cors' }).then(() => false, () => true)), 'the internet is out of reach')
 
   // Back button
-  await button('+ Add Expense').click()
-  await page.getByRole('dialog').waitFor()
-  shell('input keyevent BACK')
-  await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  await go('Settings')
-  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor()
-  ok((await page.getByText('Sign in to an online account').count()) === 0, 'nothing about online accounts')
-  shell('input keyevent BACK')
-  await quick().waitFor()
-  ok(true, 'the back button closes windows and goes back')
+  await part('back button', async () => {
+    await button('+ Add Expense').click()
+    await page.getByRole('dialog').waitFor()
+    shell('input keyevent BACK')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await go('Settings')
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor()
+    ok((await page.getByText('Sign in to an online account').count()) === 0, 'nothing about online accounts')
+    shell('input keyevent BACK')
+    await quick().waitFor()
+    ok(true, 'the back button closes windows and goes back')
+  })
 
   // A reminder while the app is closed
-  shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`)
-  await go('Settings')
-  await page.getByRole('checkbox', { name: /send notifications/ }).click()
-  await page.getByRole('checkbox', { name: /Include names/ }).waitFor()
-  await go('Dashboard')
-  shell('input keyevent HOME')
-  await until(() => shell('dumpsys alarm').includes(PKG), 'a planned reminder')
-  await wait(2000)
-  adb('root')
-  await wait(3000)
-  adb('wait-for-device')
-  // What Android does when it needs memory. "force-stop" would also cancel the reminder.
-  shell(`kill -9 $(pidof ${PKG})`)
-  await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
-  shell('settings put global auto_time 0')
-  const tomorrow = new Date(Number(shell('date +%s')) * 1000 + 86400000)
-  // Two digits each: month, day, hour, minute, then the year
-  shell(`date ${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}${String(tomorrow.getUTCDate()).padStart(2, '0')}0901${tomorrow.getUTCFullYear()}`)
-  shell('am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1 || true')
-  const notes = await until(() => {
-    const all = shell('dumpsys notification --noredact')
-    return all.includes(`pkg=${PKG}`) && all
-  }, 'the reminder', 90)
-  ok(/A backup is due/.test(notes), 'a reminder arrived while the app was closed')
-  ok(!/₹/.test(notes), 'without amounts')
-  shell('cmd statusbar expand-notifications')
-  await wait(1500)
-  picture('2-reminder')
-  await tap(/A backup is due/)
-  await wait(3000)
-  await open()
-  await page.getByRole('heading', { name: /^Privacy, Data/ }).waitFor()
-  ok(true, 'tapping it opens the right screen, and the records are still there')
-  picture('3-privacy')
+  await part('reminder', async () => {
+    shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`)
+    await go('Settings')
+    await page.getByRole('checkbox', { name: /send notifications/ }).click()
+    await page.getByRole('checkbox', { name: /Include names/ }).waitFor()
+    await go('Dashboard')
+    shell('input keyevent HOME')
+    await until(() => shell('dumpsys alarm').includes(PKG), 'a planned reminder')
+    await wait(2000)
+    adb('root')
+    await wait(3000)
+    adb('wait-for-device')
+    // What Android does when it needs memory. "force-stop" would also cancel the reminder.
+    shell(`kill -9 $(pidof ${PKG})`)
+    await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
+    shell('settings put global auto_time 0')
+    const tomorrow = new Date(Number(shell('date +%s')) * 1000 + 86400000)
+    // Two digits each: month, day, hour, minute, then the year
+    shell(`date ${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}${String(tomorrow.getUTCDate()).padStart(2, '0')}0901${tomorrow.getUTCFullYear()}`)
+    shell('am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1 || true')
+    const notes = await until(() => {
+      const all = shell('dumpsys notification --noredact')
+      return all.includes(`pkg=${PKG}`) && all
+    }, 'the reminder', 90)
+    ok(/A backup is due/.test(notes), 'a reminder arrived while the app was closed')
+    ok(!/₹/.test(notes), 'without amounts')
+    shell('cmd statusbar expand-notifications')
+    await wait(1500)
+    picture('2-reminder')
+    await tap(/A backup is due/)
+    await wait(3000)
+    await open()
+    await page.getByRole('heading', { name: /^Privacy, Data/ }).waitFor()
+    ok(true, 'tapping it opens the right screen, and the records are still there')
+    picture('3-privacy')
+  })
 
   // Save a backup through Android's own file window
-  await button('Save backup file').click()
-  await tap(/^save$/i)
-  await page.getByText('Backup saved.').waitFor()
-  const find = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
-  const file = find('expense-manager-backup-*.json*')
-  const backup = JSON.parse(shell(`cat '${file}'`))
-  ok(JSON.stringify(backup).includes('grocery') || JSON.stringify(backup).includes('Grocery'), 'the backup file is complete')
+  await part('backup file', async () => {
+    await button('Save backup file').click()
+    await tap(/^save$/i)
+    await page.getByText('Backup saved.').waitFor()
+    const find = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
+    const file = find('expense-manager-backup-*.json*')
+    const backup = JSON.parse(shell(`cat '${file}'`))
+    ok(JSON.stringify(backup).includes('grocery') || JSON.stringify(backup).includes('Grocery'), 'the backup file is complete')
+  })
 
   // Save a report as a PDF
-  await go('Reports')
-  await button('All time').click()
-  await button('Save as PDF').click()
-  await until(() => /printspooler/.test(inFront()), 'the print window')
-  await wait(4000)
-  picture('4-print')
-  await tap(/save to pdf|save as pdf button/i)
-  await tap(/^save$/i)
-  await until(() => inFront().includes(PKG), 'the app to come back', 40)
-  await page.locator('.print-sheet').waitFor({ state: 'detached' })
-  const pdf = find('expense-report*.pdf*')
-  adb('pull', pdf, `${OUT}/report.pdf`)
-  ok(Boolean(pdf), 'a report can be saved as a PDF')
+  await part('pdf', async () => {
+    await go('Reports')
+    await button('All time').click()
+    await button('Save as PDF').click()
+    await until(() => /printspooler/.test(inFront()), 'the print window')
+    await wait(4000)
+    picture('4-print')
+    await tap(/save to pdf|save as pdf button/i)
+    await tap(/^save$/i)
+    await until(() => inFront().includes(PKG), 'the app to come back', 40)
+    await page.locator('.print-sheet').waitFor({ state: 'detached' })
+    const pdf = find('expense-report*.pdf*')
+    adb('pull', pdf, `${OUT}/report.pdf`)
+    ok(Boolean(pdf), 'a report can be saved as a PDF')
+  })
 
   // Read a receipt
-  await go('Dashboard')
-  await page.getByRole('link', { name: 'Receipts' }).click()
-  await page.evaluate(async () => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 640 })
-    const draw = canvas.getContext('2d')
-    draw.fillStyle = '#fff'
-    draw.fillRect(0, 0, 480, 640)
-    draw.fillStyle = '#000'
-    draw.font = '24px monospace'
-    ;['DMart Ready', 'Ring Road, Surat', 'Date: 20/12/2026', '', 'Milk          66.00', 'Rice        1180.40', '', 'Grand Total 1246.40'].forEach((line, i) => draw.fillText(line, 24, 60 + i * 44))
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve))
-    const files = new DataTransfer()
-    files.items.add(new File([blob], 'receipt.png', { type: 'image/png' }))
-    const input = document.querySelector('main input[type=file]')
-    input.files = files.files
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+  await part('receipt', async () => {
+    await go('Dashboard')
+    await page.getByRole('link', { name: 'Receipts' }).click()
+    await page.evaluate(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 640 })
+      const draw = canvas.getContext('2d')
+      draw.fillStyle = '#fff'
+      draw.fillRect(0, 0, 480, 640)
+      draw.fillStyle = '#000'
+      draw.font = '24px monospace'
+      ;['DMart Ready', 'Ring Road, Surat', 'Date: 20/12/2026', '', 'Milk          66.00', 'Rice        1180.40', '', 'Grand Total 1246.40'].forEach((line, i) => draw.fillText(line, 24, 60 + i * 44))
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve))
+      const files = new DataTransfer()
+      files.items.add(new File([blob], 'receipt.png', { type: 'image/png' }))
+      const input = document.querySelector('main input[type=file]')
+      input.files = files.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await page.getByRole('dialog').getByText(/Found the/).waitFor({ timeout: 90000 })
+    ok((await page.getByRole('dialog').locator('input[type=number]').inputValue()) === '1246.4', 'reads a receipt on the phone')
+    picture('5-receipt')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   })
-  await page.getByRole('dialog').getByText(/Found the/).waitFor({ timeout: 90000 })
-  ok((await page.getByRole('dialog').locator('input[type=number]').inputValue()) === '1246.4', 'reads a receipt on the phone')
-  picture('5-receipt')
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
   // Lock, then open the app again
-  await privacy()
-  await button('Turn on lock').click()
-  const fields = page.getByRole('dialog').locator('input')
-  await fields.nth(0).fill('482913')
-  await fields.nth(1).fill('482913')
-  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
-  await page.getByRole('dialog').waitFor({ state: 'hidden' })
-  shell(`am force-stop ${PKG}`)
-  await open()
-  await page.getByText('Expense Manager is locked').waitFor()
-  picture('6-locked')
-  await page.getByLabel('PIN', { exact: true }).fill('482913')
-  await button('Unlock').click()
-  await page.getByText('₹250').first().waitFor()
-  ok(true, 'locked after closing, and the PIN opens it')
+  await part('lock', async () => {
+    await privacy()
+    await button('Turn on lock').click()
+    const fields = page.getByRole('dialog').locator('input')
+    await fields.nth(0).fill('482913')
+    await fields.nth(1).fill('482913')
+    await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    shell(`am force-stop ${PKG}`)
+    await open()
+    await page.getByText('Expense Manager is locked').waitFor()
+    picture('6-locked')
+    await page.getByLabel('PIN', { exact: true }).fill('482913')
+    await button('Unlock').click()
+    await page.getByText('₹250').first().waitFor()
+    ok(true, 'locked after closing, and the PIN opens it')
+  })
 
   // Dark mode, and the keyboard
-  await go('Settings')
-  await button('Dark').click()
-  await go('Dashboard')
-  await wait(1000)
-  picture('7-dark')
-  await button('+ Add Expense').click()
-  await page.getByRole('dialog').locator('input[type=number]').click()
-  await wait(1500)
-  picture('8-keyboard')
+  await part('dark mode', async () => {
+    await go('Settings')
+    await button('Dark').click()
+    await go('Dashboard')
+    await wait(1000)
+    picture('7-dark')
+    await button('+ Add Expense').click()
+    await page.getByRole('dialog').locator('input[type=number]').click()
+    await wait(1500)
+    picture('8-keyboard')
+  })
 } catch (err) {
   failed++
   console.log('FAILED', err.message)

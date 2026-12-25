@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '../context/AuthContext'
+import UseWithoutAccount from '../components/UseWithoutAccount'
 
 export default function Login() {
   const { login } = useAuth()
@@ -108,11 +109,8 @@ export default function Login() {
                 Create one
               </Link>
             </p>
+            <UseWithoutAccount />
           </div>
-
-          <p className="mt-6 text-center text-xs text-app-subtle">
-            By signing in, you agree to our Terms of Service and Privacy Policy
-          </p>
         </div>
       </div>
     </div>

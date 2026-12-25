@@ -1,5 +1,7 @@
 import { setReachable } from './connection'
 import { readCache, writeCache } from './deviceStore'
+import { isLocal } from './mode'
+import { localApi } from '../local/api'
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
 
@@ -68,7 +70,7 @@ async function request(path, options = {}) {
   return data
 }
 
-export const api = {
+const onlineApi = {
   reminders: {
     get: () => request('/reminders'),
     save: (enabled, timeZone) => request('/reminders', { method: 'PUT', body: JSON.stringify({ enabled, timeZone }) }),
@@ -178,3 +180,8 @@ export const api = {
     alerts: (year, month) => request(`/budgets/alerts?${new URLSearchParams({ year, month })}`),
   },
 }
+
+// The rest of the app uses this without knowing where the records are kept
+export const api = new Proxy(onlineApi, {
+  get: (online, group) => (isLocal() && localApi[group]) || online[group],
+})

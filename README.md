@@ -11,12 +11,17 @@ A responsive web application to manage daily expenses and income, compare income
 ## Features
 
 - Expense & income tracking with categories
+- Use without an account: records stay on the device and work offline
+- Accounts, transfers and balance corrections (device mode)
+- Backup files, with optional password encryption (device mode)
 - Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
 - Safe to spend today, worked out from the total monthly budget
 - Dashboard with balance, charts, recent transactions
 - Monthly reports with category breakdown
 - Settings for categories management
 - Theme system (change colors in `src/styles/theme.css`)
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the plan and platform limits.
 
 ## Setup
 

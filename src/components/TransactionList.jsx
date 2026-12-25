@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import Dropdown from './Dropdown'
 import { formatCurrency, formatDate } from '../utils/helpers'
+import { sumAmounts } from '../utils/money'
 import { downloadCsv, filterTransactions, getDateRange } from '../utils/transactions'
 
 const PAGE_SIZE = 20
 const inputClass =
   'px-4 py-2.5 rounded-xl border border-app bg-app-elevated text-app text-sm placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.25)] focus:border-[hsl(var(--color-primary))]'
 
-export default function TransactionList({ transactions, categories, onEdit, onDelete }) {
-  const [filters, setFilters] = useState({ type: 'all', categoryId: '', search: '' })
+export default function TransactionList({ transactions, categories, accounts = [], onEdit, onDelete }) {
+  const [filters, setFilters] = useState({ type: 'all', categoryId: '', accountId: '', search: '' })
   const [preset, setPreset] = useState('month')
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [visible, setVisible] = useState(PAGE_SIZE)
@@ -25,7 +26,7 @@ export default function TransactionList({ transactions, categories, onEdit, onDe
   const range = getDateRange(preset, custom)
   const wrongOrder = range.from && range.to && range.from > range.to
   const matches = filterTransactions(transactions, { ...filters, ...range })
-  const total = (type) => matches.filter((t) => t.type === type).reduce((sum, t) => sum + (Number(t.amount) || 0), 0)
+  const total = (type) => sumAmounts(matches.filter((t) => t.type === type).map((t) => t.amount))
 
   return (
     <section className="rounded-2xl p-4 sm:p-6 shadow-app border border-app-light bg-app-elevated">
@@ -70,6 +71,15 @@ export default function TransactionList({ transactions, categories, onEdit, onDe
             placeholder="All categories"
             className="flex-1 sm:flex-none min-w-[160px]"
           />
+          {accounts.length > 1 && (
+            <Dropdown
+              value={filters.accountId}
+              onChange={setFilter('accountId')}
+              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+              placeholder="All accounts"
+              className="flex-1 sm:flex-none min-w-[160px]"
+            />
+          )}
           <Dropdown
             value={preset}
             onChange={change(setPreset)}
@@ -112,7 +122,7 @@ export default function TransactionList({ transactions, categories, onEdit, onDe
             <li key={t.id} className="flex items-center justify-between gap-2 sm:gap-4 py-3.5">
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-app truncate">{t.categoryName || 'Uncategorized'}</p>
-                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
+                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.merchant, accounts.length > 1 && t.accountName, t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
                 {t.waiting && (
                   <p className="text-xs font-medium mt-0.5" style={{ color: `hsl(var(--color-${t.error ? 'error' : 'warning'}))` }}>
                     {t.error ? `Not saved: ${t.error}` : 'Waiting to be sent'}

@@ -1,0 +1,52 @@
+# Roadmap: private, offline-first finance app
+
+## Decisions
+
+- **Records live on the device.** `src/local/api.js` has the same methods as the server, and `src/services/api.js` chooses between them, so both share the same screens.
+- **Online accounts keep working** with the features they have today. New record types are built only for the device. An online account can be copied to the device in Settings.
+- **Money is stored in whole paise** (`src/utils/money.js`).
+- **Balances are calculated** from the opening balance and history, never stored. A transfer is one record, so it can't be half saved.
+- **Database upgrades** are steps in `src/local/db.js`. Backups carry the same version number.
+
+## Audit
+
+| Area | Before | Status |
+|---|---|---|
+| Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Missing: goals, customisation |
+| Transactions | Add, edit, delete, quick add | Phase 1: duplicate, account, merchant. Missing: location, receipts |
+| Accounts and transfers | None | Phase 1 |
+| Budgets | Monthly, overall and per category, 2 alert levels | Missing: yearly, forecast, 4 levels |
+| Goals, credit cards, lending | None | Phase 2 |
+| Recurring | Weekly, monthly, yearly | Missing: daily, custom, pause, skip, transfers |
+| Reports | Monthly, print to PDF, CSV export | Missing: yearly, custom period, account, payment mode |
+| Categories | Custom names | Missing: colours, icons, default |
+| Search | Text, category, type, date | Phase 1: account, merchant. Missing: amount range, location |
+| No sign-up, on-device storage | None | Phase 1 |
+| Backup file | None | Phase 1: encrypted, checked, replace. Missing: merge |
+| Everything else in the brief | None | Phases 3 to 7 |
+
+## Phases
+
+1. **Foundation (done):** on-device database, exact money, accounts, transfers, corrections, use without sign-up, backup files, copying an online account.
+2. **Planning:** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
+3. **Security:** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
+4. **Capture:** receipts, on-device text recognition, saved places, profiles, category colours and icons.
+5. **Money in and out:** CSV import, more reports, PDF statements, invoices, currencies.
+6. **Backup and reminders:** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
+7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
+8. **The 32-item checklist**, checked against the finished app.
+
+## What a website can't do
+
+| Feature | Why | Needs |
+|---|---|---|
+| Home screen widgets, changing the app icon | Not available to websites | Phase 7 |
+| Notifications and scheduled backups while closed | A website only runs while open. Push messages would need our server to know the schedule. | Phase 7 |
+| Local network companion | A browser can't accept connections from other devices | Phase 7 |
+| Google Drive | Google requires a registered app | A Google Cloud client ID from the owner |
+| iPhone app | Apple's rules | A Mac, or a cloud build service, and a paid Apple developer account |
+| Premium payments | Needs a real payment provider | A decision by the owner. Until then there are only settings, no purchases. |
+
+## Checklist items that don't fit records kept on the device
+
+Redis, job queues, load balancing, circuit breakers and API pagination improve a busy server. In device mode there are no server requests for records. They matter only if the online accounts grow.

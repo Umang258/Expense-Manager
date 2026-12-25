@@ -1,3 +1,4 @@
+import { isLocal } from '../services/mode'
 import { useOffline } from '../services/connection'
 import { useOutbox } from '../services/outbox'
 
@@ -6,7 +7,8 @@ export default function ConnectionBanner() {
   const waiting = useOutbox()
   const refused = waiting.filter((e) => e.error).length
   const unsent = waiting.length - refused
-  if (!offline && waiting.length === 0) return null
+  // Records kept on this device don't need a connection
+  if (isLocal() || (!offline && waiting.length === 0)) return null
 
   const messages = []
   if (offline) messages.push("You're offline. Showing the latest data saved on this device.")

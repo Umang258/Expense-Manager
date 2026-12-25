@@ -5,6 +5,8 @@ import App from './App.jsx'
 import { initInstall } from './utils/install'
 import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
+import { isLocal } from './services/mode'
+import { setUp } from './local/api'
 
 initTheme()
 initInstall()
@@ -19,6 +21,9 @@ window.addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem('reloadedAt', Date.now())
   window.location.reload()
 })
+
+// Without an account, the database must be there before the first screen opens
+if (isLocal()) await setUp().catch((err) => console.error('Could not open the database:', err.message))
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

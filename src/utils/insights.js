@@ -1,4 +1,5 @@
 import { format, subMonths } from 'date-fns'
+import { sumAmounts } from './money.js'
 import { dateKey } from './transactions.js'
 
 const MIN_CHANGE = 10 // percent
@@ -9,10 +10,9 @@ function spending(transactions, from, to) {
   for (const t of transactions) {
     const day = dateKey(t)
     if (t.type !== 'expense' || day < from || day > to) continue
-    const amount = Number(t.amount) || 0
     const name = t.categoryName || 'Uncategorized'
-    byCategory[name] = (byCategory[name] || 0) + amount
-    total += amount
+    byCategory[name] = sumAmounts([byCategory[name] || 0, t.amount])
+    total = sumAmounts([total, t.amount])
   }
   return { byCategory, total }
 }
@@ -28,7 +28,7 @@ export function getInsights(transactions, now = new Date()) {
   const compare = (name, amount, before) => {
     if (!before) return null
     const percent = Math.round(((amount - before) / before) * 100)
-    return Math.abs(percent) < MIN_CHANGE ? null : { name, percent, difference: amount - before }
+    return Math.abs(percent) < MIN_CHANGE ? null : { name, percent, difference: sumAmounts([amount, -before]) }
   }
 
   const categories = Object.entries(previous.byCategory)

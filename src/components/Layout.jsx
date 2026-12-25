@@ -7,6 +7,9 @@ const navItems = [
   { path: '/', label: 'Dashboard', icon: (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
   )},
+  { path: '/accounts', label: 'Accounts', localOnly: true, icon: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+  )},
   { path: '/reports', label: 'Reports', icon: (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
   )},
@@ -46,7 +49,7 @@ export default function Layout({ children }) {
               Expense Manager
             </Link>
             <nav className="flex items-center gap-1">
-              {navItems.map((item) => (
+              {navItems.filter((item) => !item.localOnly || user?.local).map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
@@ -62,7 +65,7 @@ export default function Layout({ children }) {
                   <span className="hidden sm:inline">{item.label}</span>
                 </Link>
               ))}
-              <div className="ml-1 pl-1 sm:ml-2 sm:pl-2 border-l border-app-light">
+              {!user?.local && <div className="ml-1 pl-1 sm:ml-2 sm:pl-2 border-l border-app-light">
                 <button
                   onClick={handleLogout}
                   className="flex items-center gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-sm text-app-muted hover:text-app hover:bg-app-muted transition-colors"
@@ -70,7 +73,7 @@ export default function Layout({ children }) {
                   <span>Logout</span>
                   <span className="hidden sm:inline text-xs text-app-subtle truncate max-w-[120px]">({user?.email})</span>
                 </button>
-              </div>
+              </div>}
             </nav>
           </div>
         </div>

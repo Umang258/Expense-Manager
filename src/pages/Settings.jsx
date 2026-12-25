@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/helpers'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
+import DataSettings from '../components/DataSettings'
 import ReminderSettings from '../components/ReminderSettings'
 import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
@@ -14,7 +15,7 @@ import CategoryManager from '../components/CategoryManager'
 const OVERALL = 'overall'
 
 export default function Settings() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const now = new Date()
   const { categories: expenseCategories, refetch: refetchExpense } = useCategories('expense')
   const { categories: incomeCategories, refetch: refetchIncome } = useCategories('income')
@@ -79,28 +80,41 @@ export default function Settings() {
       <div className="space-y-8">
         <h1 className="text-2xl font-semibold text-app">Settings</h1>
 
+        <DataSettings />
+
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Account</h2>
             <p className="text-sm text-app-muted mt-0.5">Your profile information</p>
           </div>
-          <div className="p-6 space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-app-muted">Email</label>
-              <p className="mt-1 text-app">{user?.email}</p>
+          {user?.local ? (
+            <div className="p-6 space-y-4 text-sm text-app">
+              <p>You're using the app without an account.</p>
+              <button type="button" onClick={logout} className="px-4 py-2.5 rounded-xl font-medium border border-app hover:bg-app-muted transition-colors">
+                Sign in to an online account
+              </button>
+              <p className="text-app-muted">Your records on this device are kept. To come back to them, choose Use without an account.</p>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-app-muted">Name</label>
-              <p className="mt-1 text-app">{user?.name || user?.email?.split('@')[0]}</p>
+          ) : (
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-app-muted">Email</label>
+                <p className="mt-1 text-app">{user?.email}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-app-muted">Name</label>
+                <p className="mt-1 text-app">{user?.name || user?.email?.split('@')[0]}</p>
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 
         <AppSettings />
 
-        <ReminderSettings email={user?.email} />
+        {/* Reminder emails are sent by the server, so they need an online account */}
+        {!user?.local && <ReminderSettings email={user?.email} />}
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">

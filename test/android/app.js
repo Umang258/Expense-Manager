@@ -33,14 +33,16 @@ const readScreen = () => {
   shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true')
   return shell('cat /sdcard/ui.xml')
 }
-async function tap(pattern) {
-  const [, x1, y1, x2, y2] = await until(() => {
-    const nodes = readScreen().match(/<node [^>]*>/g) ?? []
-    const node = nodes.find((n) => pattern.test(n.match(/ text="([^"]*)"/)?.[1]) || pattern.test(n.match(/content-desc="([^"]*)"/)?.[1]))
-    return node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
-  }, `a button named ${pattern}`)
-  shell(`input tap ${(Number(x1) + Number(x2)) / 2} ${(Number(y1) + Number(y2)) / 2}`)
+function tapNow(pattern) {
+  const nodes = readScreen().match(/<node [^>]*>/g) ?? []
+  const node = nodes.find((n) => pattern.test(n.match(/ text="([^"]*)"/)?.[1]) || pattern.test(n.match(/content-desc="([^"]*)"/)?.[1]))
+  const place = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+  if (!place) return false
+  const [x1, y1, x2, y2] = place.slice(1).map(Number)
+  shell(`input tap ${(x1 + x2) / 2} ${(y1 + y2) / 2}`)
+  return true
 }
+const tap = (pattern) => until(() => tapNow(pattern), `a button named ${pattern}`)
 // The first file with this name, anywhere the user can save
 const findFile = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
 const inFront = () => shell('dumpsys window | grep -E mCurrentFocus || true')
@@ -49,8 +51,23 @@ let page
 try {
   adb('install', '-r', process.argv[2])
   shell(`pm clear ${PKG}`)
-  // On a slow emulator, a message about another app could cover this one
+  // On a slow emulator, a message that another app isn't responding could cover this one
   shell('settings put global hide_error_dialogs 1')
+  const closeMessage = () => inFront().includes('Application Not Responding') && tapNow(/^Wait$/)
+  setInterval(() => {
+    try {
+      closeMessage()
+    } catch {
+      // adb is starting again
+    }
+  }, 4000).unref()
+  shell('input keyevent HOME')
+  let calm = 0
+  await until(() => {
+    closeMessage()
+    calm = /launcher/i.test(inFront()) && /text="Chrome"|content-desc="Chrome"/.test(readScreen()) ? calm + 1 : 0
+    return calm === 5
+  }, 'the home screen', 60)
   const [device] = await android.devices()
   const open = async () => {
     shell(`am start -W -n ${PKG}/.MainActivity`)

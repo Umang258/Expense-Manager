@@ -36,13 +36,13 @@
 4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders (done, Drive needs the owner's client ID):** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
-7. **Android and iPhone apps:** the Android app, with notifications while closed, is done. Next: fingerprint unlock in the app, widgets, app icons, background backups, local network companion. Then iPhone.
+7. **Android and iPhone apps:** the Android app, with notifications while closed, fingerprint unlock and widgets, is done. Next: app icons, background backups, local network companion. Then iPhone.
 8. **The 32-item checklist (done, before phase 7):** see [CHECKLIST.md](CHECKLIST.md).
 
 ## How the lock works
 
 - One random key encrypts all records (AES-256-GCM). Each kind of record is one encrypted block in the `vault` store, and the normal stores are emptied.
-- That key is stored only in encrypted form: once with a key made from the PIN (PBKDF2, 600,000 rounds), and once for fingerprint or face unlock if it is on (WebAuthn `prf`).
+- That key is stored only in encrypted form: once with a key made from the PIN (PBKDF2, 600,000 rounds), and once for fingerprint or face unlock if it is on (WebAuthn `prf`, or the phone's key store in the Android app).
 - The open key is only in memory, so closing or reloading the app locks it.
 - Limits: a six-digit PIN can be guessed by someone who copies the browser's files and has strong hardware. A long password can't, in practice. The browser may keep traces of old unencrypted data on disk for a while after the lock is turned on. The wait after wrong attempts only slows down someone using the app itself.
 - Online accounts keep their sign-in in a cookie that scripts can't read. See [CHECKLIST.md](CHECKLIST.md).
@@ -91,13 +91,15 @@
 - Reminders are planned for 14 days ahead each time the app is left (`src/native/reminders.js`), because Android can't run the app's code while it is closed. They show no names or amounts unless the user turns that on.
 - `test/android/app.js` uses the app on an emulated phone, and saves pictures of the screens with each run on GitHub.
 - The app's ID, `io.github.umang258.expensemanager`, can't change after people have installed it.
-- Fingerprint unlock doesn't work in the app yet, because web views don't support it.
+- Fingerprint or face unlock (`UnlockPlugin.java`) doesn't use WebAuthn, because web views don't support it. A random secret opens the records' key. The secret is stored encrypted with a key in the phone's key store, which works only right after the person is checked. Adding a new fingerprint to the phone makes that key useless, and then the PIN is needed.
+- Widgets (`Widgets.java`) can't read the records. Each time the app is left, it hands them a small summary (`src/native/widgets.js`). The summary isn't encrypted, so it is empty while the lock is on or amounts are hidden. It is also empty if no widget is in use.
 
 ## What a website can't do
 
 | Feature | Why | Needs |
 |---|---|---|
-| Home screen widgets, changing the app icon | Not available to websites | Phase 7 |
+| Home screen widgets | Not available to websites | The Android app |
+| Changing the app icon | The same | Phase 7 |
 | Notifications while closed | A website only runs while open. Push messages would need our server to know the schedule. | The Android app |
 | Scheduled backups while closed | The same | Phase 7 |
 | Local network companion | A browser can't accept connections from other devices | Phase 7 |

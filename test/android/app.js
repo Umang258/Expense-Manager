@@ -29,10 +29,13 @@ async function until(check, message, seconds = 20) {
 }
 
 // Taps something outside the web page, such as Android's own Save button
+const readScreen = () => {
+  shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true')
+  return shell('cat /sdcard/ui.xml')
+}
 async function tap(pattern) {
   const [, x1, y1, x2, y2] = await until(() => {
-    shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true')
-    const nodes = shell('cat /sdcard/ui.xml').match(/<node [^>]*>/g) ?? []
+    const nodes = readScreen().match(/<node [^>]*>/g) ?? []
     const node = nodes.find((n) => pattern.test(n.match(/ text="([^"]*)"/)?.[1]) || pattern.test(n.match(/content-desc="([^"]*)"/)?.[1]))
     return node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
   }, `a button named ${pattern}`)
@@ -110,6 +113,32 @@ try {
     shell('input keyevent BACK')
     await quick().waitFor()
     ok(true, 'the back button closes windows and goes back')
+  })
+
+  // Widgets on the home screen
+  const home = async (pattern, message) => {
+    shell('input keyevent HOME')
+    await wait(1500)
+    return until(() => { const screen = readScreen(); return pattern.test(screen) && screen }, message)
+  }
+  await part('widgets', async () => {
+    for (const name of ['This month', 'Last 16 weeks']) {
+      await open()
+      await go('Settings')
+      await button(`Add ${name}`).click()
+      await tap(/^add( to home screen| automatically)?$/i)
+      await wait(2000)
+    }
+    await open()
+    await go('Dashboard')
+    const screen = await home(/₹500/, 'the widget to show the expenses')
+    ok(/1 day in a row/.test(screen), 'widgets show spending and the streak')
+    picture('10-widgets')
+    await tap(/^Add an entry$/)
+    await until(() => page.evaluate(() => document.activeElement?.id === 'quick-add'), 'the cursor in Quick Add')
+    await until(() => /mInputShown=true/.test(shell('dumpsys input_method | grep mInputShown || true')), 'the keyboard')
+    ok(true, 'the + on a widget opens Quick Add with the keyboard')
+    shell('input keyevent BACK')
   })
 
   // A reminder while the app is closed
@@ -228,6 +257,67 @@ try {
     await button('Unlock').click()
     await page.getByText('₹250').first().waitFor()
     ok(true, 'locked after closing, and the PIN opens it')
+  })
+
+  await part('widgets while locked', async () => {
+    const screen = await home(/Hidden for your privacy/, 'the widgets to hide the records')
+    ok(!/₹|in a row/.test(screen), 'widgets show no records while the lock is on')
+    picture('11-widgets-locked')
+    const kept = shell(`run-as ${PKG} cat shared_prefs/widgets.xml`)
+    ok(!/₹|levels/.test(kept), 'no unencrypted summary is left on the phone', kept)
+    await open()
+  })
+
+  await part('fingerprint', async () => {
+    const finger = (id) => adb('emu', 'finger', 'touch', String(id))
+    // Teach the emulated phone a fingerprint
+    shell('locksettings set-pin 1234')
+    shell('am start -a android.settings.FINGERPRINT_ENROLL')
+    await wait(3000)
+    shell('input text 1234')
+    shell('input keyevent ENTER')
+    const known = () => /"count":[1-9]/.test(shell('dumpsys fingerprint'))
+    for (let i = 0; i < 40 && !known(); i++) {
+      const next = readScreen().match(/text="(I agree|Agree|More|Next|Start|Continue)"/)
+      if (next) await tap(new RegExp(`^${next[1]}$`))
+      else finger(1)
+      await wait(700)
+    }
+    picture('12-enrolled')
+    if (!known()) throw new Error('The emulator did not learn the fingerprint')
+    shell('input keyevent HOME')
+    await open()
+
+    const asking = () => until(() => /Open Expense Manager/.test(readScreen()), 'the fingerprint window')
+    await privacy()
+    await button('Use fingerprint or face').click()
+    await page.getByRole('dialog').locator('input').fill('482913')
+    await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click()
+    await asking()
+    finger(1)
+    await button('Turn off fingerprint or face').waitFor()
+
+    shell(`am force-stop ${PKG}`)
+    await open()
+    await asking()
+    picture('13-fingerprint')
+    finger(2)
+    await wait(1500)
+    ok(await page.getByText('Expense Manager is locked').isVisible(), 'another finger does not open the app')
+    finger(1)
+    await page.getByRole('link', { name: 'Settings', exact: true }).waitFor()
+    await go('Dashboard')
+    await page.getByText('₹250').first().waitFor()
+    ok(true, 'the fingerprint opens the app')
+
+    shell(`am force-stop ${PKG}`)
+    await open()
+    await asking()
+    await tap(/^Use PIN$/)
+    await page.getByLabel('PIN', { exact: true }).fill('482913')
+    await button('Unlock').click()
+    await page.getByText('₹250').first().waitFor()
+    ok(true, 'the PIN still works')
   })
 
   // Dark mode, and the keyboard

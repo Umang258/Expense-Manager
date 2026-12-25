@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(DevicePlugin.class);
+        registerPlugin(UnlockPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AuthCard from './AuthCard'
 import { useAuth } from '../context/AuthContext'
 import { useLock } from '../hooks/useLock'
 import { MAIN_PROFILE, setProfile } from '../local/db'
 import { setUp } from '../local/api'
 import { eraseRecords, unlock, unlockWithPasskey } from '../local/lock'
+import { isNative } from '../services/platform'
 import { restart } from '../services/restart'
 import { fieldClass } from '../utils/constants'
 
@@ -28,6 +29,25 @@ export default function LockScreen() {
       setBusy(false)
     }
   }
+
+  // The Android app asks for the fingerprint without a tap, once each time it is opened
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!isNative || !passkey) return
+    const ask = () => {
+      if (asked.current || document.visibilityState === 'hidden') return
+      asked.current = true
+      // The PIN field is still there, so closing the window needs no message
+      unlockWithPasskey().catch((err) => err.code !== 'CANCELLED' && setError(err.message))
+    }
+    const change = () => {
+      if (document.visibilityState === 'hidden') asked.current = false
+      else ask()
+    }
+    ask()
+    document.addEventListener('visibilitychange', change)
+    return () => document.removeEventListener('visibilitychange', change)
+  }, [passkey])
 
   const erase = () =>
     run(async () => {

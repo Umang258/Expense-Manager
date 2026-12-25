@@ -150,8 +150,14 @@ export async function eraseRecords() {
 // The device gives the app a secret only after checking the person (the WebAuthn "prf"
 // extension). Nothing about the fingerprint or face reaches the app.
 
+// The Android app has its own way, set when it starts: possible(), seal(secret), open(sealed)
+// and forget(). There the secret is random, and the phone keeps it encrypted until it has
+// checked the person.
+let device = null
+export const setDeviceUnlock = (unlocker) => (device = unlocker)
+
 export const passkeyPossible = async () =>
-  Boolean(await globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false))
+  device ? device.possible() : Boolean(await globalThis.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false))
 
 const NOT_SUPPORTED = "This browser or device can't unlock the app this way. You can keep using your PIN."
 
@@ -173,6 +179,12 @@ const cancelled = (err) => (err.name === 'NotAllowedError' ? new Error('Fingerpr
 
 export async function enablePasskey(pin) {
   const { lock, vaultKey } = await openWithPin(pin, true)
+  if (device) {
+    const secret = random(32)
+    const sealed = await device.seal(secret)
+    await writeLock({ ...lock, passkey: { sealed, ...(await wrap(vaultKey, await keyFromSecret(secret))) } })
+    return refreshLock()
+  }
   try {
     const salt = random(32)
     const credential = await navigator.credentials.create({
@@ -199,7 +211,7 @@ export async function enablePasskey(pin) {
 export async function unlockWithPasskey() {
   const { passkey } = await readLock()
   try {
-    setVaultKey(await unwrap(passkey, await keyFromSecret(await readPasskeySecret(passkey))))
+    setVaultKey(await unwrap(passkey, await keyFromSecret(await (device ? device.open(passkey.sealed) : readPasskeySecret(passkey)))))
   } catch (err) {
     throw err.name === 'OperationError' ? new Error('That did not work. Use your PIN instead.') : cancelled(err)
   }
@@ -210,5 +222,6 @@ export async function unlockWithPasskey() {
 export async function disablePasskey() {
   const { passkey: _, ...lock } = await readLock()
   await writeLock(lock)
+  await device?.forget()
   await refreshLock()
 }

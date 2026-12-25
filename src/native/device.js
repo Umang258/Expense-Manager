@@ -21,4 +21,5 @@ export async function saveFile(contents, name, type) {
 
 export const print = (name) => Device.print({ name })
 export const shareText = (title, text) => Device.shareText({ title, text })
+export const showKeyboard = () => Device.showKeyboard()
 export const setBars = (dark, color) => Device.setBars({ dark, color })

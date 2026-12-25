@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { isNative } from '../services/platform'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +20,7 @@ import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
 
 const OVERALL = 'overall'
+const WidgetSettings = isNative ? lazy(() => import('../native/WidgetSettings')) : null
 
 export default function Settings() {
   const { user, logout } = useAuth()
@@ -132,6 +133,8 @@ export default function Settings() {
         <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 
         <AppSettings local={user?.local} />
+
+        {WidgetSettings && <Suspense><WidgetSettings /></Suspense>}
 
         <ReminderPreferences local={user?.local} />
 

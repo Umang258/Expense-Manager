@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { createTransaction } from '../services/outbox'
+import { isNative } from '../services/platform'
 import { formatCurrency, formatDate } from '../utils/helpers'
 import { guessCategory, parseQuickAdd } from '../utils/quickAdd'
 import Dropdown from './Dropdown'
@@ -10,6 +11,15 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
   const [chosenId, setChosenId] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null)
+  const input = useRef(null)
+  const { state, key } = useLocation()
+
+  // Opened from the home screen widget
+  useEffect(() => {
+    if (!isNative || !state?.quickAdd) return
+    input.current.focus()
+    import('../native/device').then(({ showKeyboard }) => showKeyboard())
+  }, [state, key])
 
   const parsed = parseQuickAdd(text)
   const category = categories.find((c) => c.id === chosenId) 
@@ -42,6 +52,7 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
         <label htmlFor="quick-add" className="block text-base font-semibold text-app mb-3">Quick Add</label>
         <div className="flex gap-2">
           <input
+            ref={input}
             id="quick-add"
             type="text"
             value={text}

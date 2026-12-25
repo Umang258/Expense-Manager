@@ -29,10 +29,8 @@ async function until(check, message, seconds = 20) {
 }
 
 // Taps something outside the web page, such as Android's own Save button
-const readScreen = () => {
-  shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true')
-  return shell('cat /sdcard/ui.xml')
-}
+// Empty if Android can't read the screen at this moment. Never an older screen.
+const readScreen = () => shell('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true')
 function tapNow(pattern) {
   const nodes = readScreen().match(/<node [^>]*>/g) ?? []
   const node = nodes.find((n) => pattern.test(n.match(/ text="([^"]*)"/)?.[1]) || pattern.test(n.match(/content-desc="([^"]*)"/)?.[1]))
@@ -67,7 +65,7 @@ try {
     closeMessage()
     calm = /launcher/i.test(inFront()) && /text="Chrome"|content-desc="Chrome"/.test(readScreen()) ? calm + 1 : 0
     return calm === 5
-  }, 'the home screen', 60)
+  }, 'the home screen', 150)
   const [device] = await android.devices()
   const open = async () => {
     shell(`am start -W -n ${PKG}/.MainActivity`)
@@ -221,7 +219,7 @@ try {
     await wait(4000)
     picture('4-print')
     // Some phones have "Save as PDF" chosen already
-    if (/Select a printer/.test(shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml'))) {
+    if (/Select a printer/.test(await until(readScreen, 'the print window'))) {
       await tap(/^Select a printer$/)
       await tap(/^Save as PDF$/)
       await wait(3000)

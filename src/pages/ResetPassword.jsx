@@ -27,7 +27,7 @@ export default function ResetPassword() {
   if (done) {
     return (
       <AuthCard title="Password changed" subtitle="You can now sign in with your new password.">
-        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>Sign in</Link>
+        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary-text))' }}>Sign in</Link>
       </AuthCard>
     )
   }
@@ -35,7 +35,7 @@ export default function ResetPassword() {
   if (!token) {
     return (
       <AuthCard title="Link not valid" subtitle="This reset link is incomplete. Request a new one to continue.">
-        <Link to="/forgot-password" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>Request a new link</Link>
+        <Link to="/forgot-password" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary-text))' }}>Request a new link</Link>
       </AuthCard>
     )
   }
@@ -80,7 +80,7 @@ export default function ResetPassword() {
         </button>
       </form>
       <p className="mt-6 text-center text-sm">
-        <Link to="/forgot-password" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>Request a new link</Link>
+        <Link to="/forgot-password" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary-text))' }}>Request a new link</Link>
       </p>
     </AuthCard>
   )

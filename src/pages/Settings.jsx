@@ -88,7 +88,7 @@ export default function Settings() {
   return (
     <Layout>
       <div className="space-y-8">
-        <h1 className="text-2xl font-semibold text-app">Settings</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold text-app">Settings</h1>
 
         {user?.local ? (
           <Link to="/privacy" className="block bg-app-elevated rounded-2xl border border-app shadow-app px-6 py-4 hover:bg-app-muted transition-colors">

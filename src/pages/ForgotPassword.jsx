@@ -22,7 +22,7 @@ export default function ForgotPassword() {
   if (sent) {
     return (
       <AuthCard title="Check your email" subtitle="If an account uses that address, we've sent a link to reset the password. It expires in 1 hour. Check your spam folder if you don't see it.">
-        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>Back to sign in</Link>
+        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary-text))' }}>Back to sign in</Link>
       </AuthCard>
     )
   }
@@ -57,7 +57,7 @@ export default function ForgotPassword() {
         </button>
       </form>
       <p className="mt-6 text-center text-sm">
-        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary))' }}>Back to sign in</Link>
+        <Link to="/login" className="font-semibold hover:underline" style={{ color: 'hsl(var(--color-primary-text))' }}>Back to sign in</Link>
       </p>
     </AuthCard>
   )

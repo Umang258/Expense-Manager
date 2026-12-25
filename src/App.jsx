@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { isNative } from './services/platform'
@@ -41,7 +41,10 @@ function AppRoutes() {
   const { pathname } = useLocation()
   const how = useNavigationType()
   // A new page starts at the top. Going back returns to where the user was.
+  const shownPath = useRef(pathname)
   useLayoutEffect(() => {
+    if (shownPath.current === pathname) return
+    shownPath.current = pathname
     if (how !== 'POP') window.scrollTo(0, 0)
   }, [pathname, how])
   const lock = useLock()

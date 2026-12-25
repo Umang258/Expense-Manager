@@ -39,7 +39,7 @@ export default function Receipts() {
     <Layout>
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-app">Receipts</h1>
+          <h1 className="text-2xl lg:text-3xl font-bold text-app">Receipts</h1>
           <label className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-app-primary cursor-pointer focus-within:outline-2 outline-offset-2 outline-[hsl(var(--color-primary))]">
             Scan receipt
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => { setPhoto(e.target.files[0] ?? null); e.target.value = '' }} />

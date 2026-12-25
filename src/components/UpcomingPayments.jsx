@@ -18,7 +18,7 @@ export default function UpcomingPayments({ recurring }) {
             <span className="min-w-0 truncate text-app">
               {r.note || r.categoryName} <span className="text-app-muted">· {formatDate(r.nextDay)}</span>
             </span>
-            <span className={`font-semibold ${{ income: 'text-app-income', expense: 'text-app-expense', transfer: 'text-app' }[r.type]}`}>
+            <span className={`font-semibold ${{ income: 'text-app-income', expense: 'text-app', transfer: 'text-app' }[r.type]}`}>
               {{ income: '+', expense: '-', transfer: '' }[r.type]}{formatCurrency(r.amount)}
             </span>
           </li>

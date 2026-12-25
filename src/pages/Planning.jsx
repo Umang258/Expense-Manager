@@ -138,7 +138,7 @@ export default function Planning() {
   return (
     <Layout>
       <div className="space-y-8">
-        <h1 className="text-2xl font-semibold text-app">Planning</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold text-app">Planning</h1>
         {error && <p role="alert" className="text-app-expense">Your plans couldn't be loaded: {error.message}</p>}
 
         <section className="space-y-4">

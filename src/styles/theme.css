@@ -2,10 +2,14 @@
    Change these to switch the entire app's color palette */
 
 :root {
+  /* The hue of the backgrounds and the dark panel. Each colour theme below has its own. */
+  --hue: 155;
+
   /* Primary - main brand color (buttons, links, active states) */
-  --color-primary: 142 76% 36%;
-  --color-primary-hover: 142 76% 32%;
-  --color-primary-light: 142 76% 96%;
+  --color-primary: 152 76% 27%;
+  --color-primary-hover: 152 76% 23%;
+  --color-primary-text: var(--color-primary); /* as text, readable on the background */
+  --color-primary-light: 152 50% 93%;
   --color-primary-muted: 142 40% 45%;
 
   /* Secondary - accents */
@@ -14,31 +18,40 @@
   /* Semantic */
   --color-success: 142 71% 45%;
   --color-success-bg: 142 76% 97%;
-  --color-error: 0 84% 60%;
+  --color-error: 0 74% 45%;
   --color-error-bg: 0 86% 97%;
   --color-warning: 38 92% 50%;
   --color-warning-bg: 38 92% 95%;
 
   /* Neutral - text and surfaces */
-  --color-text: 220 13% 18%;
-  --color-surface-dark: 220 13% 18%;
-  --color-text-muted: 220 9% 46%;
-  --color-text-subtle: 220 9% 60%;
-  --color-border: 220 13% 91%;
-  --color-border-light: 220 13% 96%;
-  --color-bg: 220 14% 98%;
+  --color-text: var(--hue) 18% 12%;
+  --color-surface-dark: var(--hue) 18% 16%;
+  --color-text-muted: var(--hue) 6% 40%;
+  --color-text-subtle: var(--hue) 5% 44%;
+  --color-border: var(--hue) 12% 86%;
+  --color-border-light: var(--hue) 14% 92%;
+  --color-bg: var(--hue) 18% 96%;
   --color-bg-elevated: 0 0% 100%;
-  --color-bg-muted: 220 14% 96%;
+  --color-bg-muted: var(--hue) 14% 94%;
+
+  /* The dark panel with the balance */
+  --color-hero: var(--hue) 48% 13%;
+  --color-hero-text: var(--hue) 25% 97%;
+  --color-hero-muted: var(--hue) 14% 72%;
+  --color-hero-bar: var(--hue) 50% 60%;
 
   /* Income / Expense specific */
-  --color-income: 142 71% 45%;
+  --color-income: 152 76% 27%;
   --color-income-bg: 142 76% 97%;
-  --color-expense: 0 84% 60%;
+  --color-expense: 4 74% 46%;
+  /* Checked for colour blindness and contrast on the card background */
+  --color-chart-income: 152 76% 27%;
+  --color-chart-expense: 14 82% 62%;
   --color-expense-bg: 0 86% 97%;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 
@@ -49,6 +62,7 @@
   --radius-xl: 1.25rem;
 
   /* Font */
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
   --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
@@ -56,65 +70,74 @@
 .dark {
   color-scheme: dark;
 
-  --color-primary-light: 142 40% 16%;
+  --color-primary-light: var(--hue) 35% 16%;
+  --color-primary-text: var(--hue) 60% 62%;
   --color-success-bg: 142 40% 14%;
   --color-error: 0 84% 68%;
   --color-error-bg: 0 40% 16%;
   --color-warning-bg: 38 40% 15%;
 
-  --color-text: 220 14% 93%;
-  --color-surface-dark: 220 13% 28%;
-  --color-text-muted: 220 10% 68%;
-  --color-text-subtle: 220 9% 56%;
-  --color-border: 220 13% 27%;
-  --color-border-light: 220 14% 21%;
-  --color-bg: 222 20% 9%;
-  --color-bg-elevated: 222 19% 13%;
-  --color-bg-muted: 220 16% 19%;
+  --color-text: var(--hue) 12% 93%;
+  --color-surface-dark: var(--hue) 10% 28%;
+  --color-text-muted: var(--hue) 7% 67%;
+  --color-text-subtle: var(--hue) 6% 56%;
+  --color-border: var(--hue) 10% 25%;
+  --color-border-light: var(--hue) 11% 18%;
+  --color-bg: var(--hue) 18% 7%;
+  --color-bg-elevated: var(--hue) 14% 11%;
+  --color-bg-muted: var(--hue) 12% 17%;
+  --color-hero: var(--hue) 40% 16%;
 
   --color-income-bg: 142 40% 14%;
-  --color-expense: 0 80% 64%;
+  --color-income: 152 50% 58%;
+  --color-chart-income: 152 50% 45%;
+  --color-expense: 6 85% 69%;
   --color-expense-bg: 0 40% 16%;
 }
 
 /* Colours to choose from in Settings - the class is set by src/utils/theme.js */
 .theme-blue {
+  --hue: 221;
   --color-primary: 221 83% 53%;
   --color-primary-hover: 221 83% 48%;
   --color-primary-light: 221 83% 96%;
   --color-primary-muted: 221 50% 50%;
   --color-secondary: 262 83% 58%;
 }
-.dark.theme-blue { --color-primary-light: 221 40% 18%; }
+.dark.theme-blue { --color-primary-light: 221 40% 18%; --color-primary-text: 221 75% 72%; }
 .theme-violet {
+  --hue: 262;
   --color-primary: 262 83% 58%;
   --color-primary-hover: 262 83% 53%;
   --color-primary-light: 262 83% 96%;
   --color-primary-muted: 262 50% 50%;
   --color-secondary: 280 67% 60%;
 }
-.dark.theme-violet { --color-primary-light: 262 40% 18%; }
+.dark.theme-violet { --color-primary-light: 262 40% 18%; --color-primary-text: 262 75% 76%; }
 .theme-teal {
-  --color-primary: 180 80% 28%;
-  --color-primary-hover: 180 80% 23%;
+  --hue: 180;
+  --color-primary: 180 80% 25%;
+  --color-primary-hover: 180 80% 21%;
   --color-primary-light: 180 80% 96%;
   --color-primary-muted: 180 50% 50%;
   --color-secondary: 199 89% 40%;
 }
-.dark.theme-teal { --color-primary-light: 180 40% 18%; }
+.dark.theme-teal { --color-primary-light: 180 40% 18%; --color-primary-text: 180 75% 55%; }
 .theme-orange {
-  --color-primary: 21 90% 40%;
-  --color-primary-hover: 21 90% 35%;
+  --hue: 21;
+  --color-primary: 21 90% 38%;
+  --color-primary-hover: 21 90% 33%;
   --color-primary-light: 21 90% 96%;
   --color-primary-muted: 21 50% 50%;
   --color-secondary: 38 92% 45%;
 }
-.dark.theme-orange { --color-primary-light: 21 40% 18%; }
+.dark.theme-orange { --color-primary-light: 21 40% 18%; --color-primary-text: 21 75% 64%; }
 .theme-rose {
+  --hue: 343;
   --color-primary: 343 80% 45%;
   --color-primary-hover: 343 80% 40%;
   --color-primary-light: 343 80% 96%;
   --color-primary-muted: 343 50% 50%;
   --color-secondary: 21 90% 50%;
 }
-.dark.theme-rose { --color-primary-light: 343 40% 18%; }
+.dark.theme-rose { --color-primary-light: 343 40% 18%; --color-primary-text: 343 75% 72%; }

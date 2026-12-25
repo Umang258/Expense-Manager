@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import { AccountModal, AdjustModal, TransferModal } from '../components/AccountForms'
 import { PrintStatement, StatementModal } from '../components/StatementModal'
+import HeroAmount from '../components/HeroAmount'
 import ProgressBar from '../components/ProgressBar'
 import { useAccounts } from '../hooks/useAccounts'
 import { api } from '../services/api'
@@ -67,7 +68,7 @@ function Activity({ account, onChanged }) {
               <p className="font-medium text-app truncate">{item.title}</p>
               <p className="text-sm text-app-muted truncate">{[formatDate(item.date), item.note].filter(Boolean).join(' · ')}</p>
             </div>
-            <span className={`font-semibold ${item.amount < 0 ? 'text-app-expense' : 'text-app-income'}`}>
+            <span className={`font-semibold ${item.amount < 0 ? 'text-app' : 'text-app-income'}`}>
               {item.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(item.amount), account.currency)}
             </span>
             {['transfer', 'adjustment', 'loan'].includes(item.type) && (
@@ -109,7 +110,7 @@ export default function Accounts() {
     <Layout>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-app">Accounts</h1>
+          <h1 className="text-2xl lg:text-3xl font-bold text-app">Accounts</h1>
           <div className="flex gap-2">
             <button type="button" onClick={() => setModal({ kind: 'transfer' })} disabled={open.length < 2} className={buttonClass}>Transfer</button>
             <button type="button" onClick={() => setModal({ kind: 'account' })} className="px-4 py-2 rounded-xl text-sm font-medium text-white" style={{ backgroundColor: 'hsl(var(--color-primary))' }}>+ Add Account</button>
@@ -117,10 +118,10 @@ export default function Accounts() {
         </div>
         {error && <p role="alert" className="text-app-expense">Your accounts couldn't be loaded: {error.message}</p>}
 
-        <section className={cardClass}>
-          <p className="text-sm font-medium text-app-muted">Total balance</p>
-          <p className="mt-1 text-2xl font-bold text-app">{formatCurrency(sumAmounts(accounts.map((a) => a.mainBalance)))}</p>
-          {accounts.some((a) => a.foreign) && <p className="mt-1 text-sm text-app-muted">Other currencies are converted at your saved rates. You can change them in Settings.</p>}
+        <section className="hero rounded-3xl p-6 sm:p-8">
+          <p className="text-sm hero-muted">Total balance</p>
+          <div className="@container"><HeroAmount>{formatCurrency(sumAmounts(accounts.map((a) => a.mainBalance)))}</HeroAmount></div>
+          {accounts.some((a) => a.foreign) && <p className="mt-3 text-sm hero-muted">Other currencies are converted at your saved rates. You can change them in Settings.</p>}
         </section>
 
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -129,7 +130,7 @@ export default function Accounts() {
               <button type="button" onClick={() => setSelectedId(a.id)} aria-pressed={a.id === selected?.id} className="w-full text-left">
                 <span className="block font-medium text-app truncate">{a.name}</span>
                 <span className="block text-sm text-app-muted">{ACCOUNT_TYPE_LABELS[a.type]}{a.closed && ' · Closed'}</span>
-                <span className={`block mt-2 text-xl font-bold ${a.balance < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(a.balance, a.currency)}</span>
+                <span className={`block mt-2 font-display text-2xl font-bold ${a.balance < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(a.balance, a.currency)}</span>
                 {a.foreign && <span className="block text-sm text-app-muted">About {formatCurrency(a.mainBalance)}</span>}
               </button>
               {a.card && !a.closed && <CardDetails card={a.card} currency={a.currency} />}

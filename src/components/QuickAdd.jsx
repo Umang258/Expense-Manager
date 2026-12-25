@@ -6,7 +6,7 @@ import { formatCurrency, formatDate } from '../utils/helpers'
 import { guessCategory, parseQuickAdd } from '../utils/quickAdd'
 import Dropdown from './Dropdown'
 
-export default function QuickAdd({ transactions, categories, onAdded }) {
+export default function QuickAdd({ transactions, categories, onAdded, receipts }) {
   const [text, setText] = useState('')
   const [chosenId, setChosenId] = useState('')
   const [saving, setSaving] = useState(false)
@@ -49,7 +49,10 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
   return (
     <section className="rounded-2xl p-6 shadow-app border border-app-light bg-app-elevated">
       <form onSubmit={handleSubmit}>
-        <label htmlFor="quick-add" className="block text-base font-semibold text-app mb-3">Quick Add</label>
+        <div className="flex items-baseline justify-between gap-4 mb-3">
+          <label htmlFor="quick-add" className="font-display text-base font-semibold text-app">Quick Add</label>
+          {receipts && <Link to="/receipts" className="lg:hidden text-sm font-medium text-app-primary hover:underline">Receipts</Link>}
+        </div>
         <div className="flex gap-2">
           <input
             ref={input}
@@ -84,7 +87,7 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
                 'Type an amount, such as 250'
               ) : (
                 <>
-                  <span className={`font-semibold ${category?.type === 'income' ? 'text-app-income' : 'text-app-expense'}`}>
+                  <span className={`font-semibold ${category?.type === 'income' ? 'text-app-income' : 'text-app'}`}>
                     {category && (category.type === 'income' ? 'Income ' : 'Expense ')}
                     {formatCurrency(parsed.amount)}
                   </span>

@@ -8,7 +8,7 @@ import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import CategoryBreakdown from '../components/CategoryBreakdown'
 import DueSoon from '../components/DueSoon'
 import ProgressBar from '../components/ProgressBar'
@@ -35,6 +35,7 @@ export default function Dashboard() {
   const { user, switchProfile } = useAuth()
   const [profiles] = useList('profiles')
   const now = new Date()
+  const adding = useLocation().state?.quickAdd // from the home screen widget
   const { transactions, loading, error, refetch, remove } = useTransactions(user?.id)
   const { categories, loading: categoriesLoading } = useCategories()
   const { budgets, alerts, loading: budgetsLoading, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
@@ -274,7 +275,7 @@ export default function Dashboard() {
           <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
-            {getDashboard().filter((d) => !d.hidden).map(({ id }) => <Fragment key={id}>{sections[id]}</Fragment>)}
+            {getDashboard().filter((d) => !d.hidden || (adding && d.id === 'quickAdd')).map(({ id }) => <Fragment key={id}>{sections[id]}</Fragment>)}
           </>
         )}
       </div>

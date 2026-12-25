@@ -1,7 +1,9 @@
 package io.github.umang258.expensemanager;
 
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -17,6 +19,7 @@ import android.provider.DocumentsContract;
 import android.view.Window;
 import androidx.activity.result.ActivityResult;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -145,6 +148,36 @@ public class DevicePlugin extends Plugin {
             .putExtra(Intent.EXTRA_SUBJECT, call.getString("title"))
             .putExtra(Intent.EXTRA_TEXT, call.getString("text"));
         getActivity().startActivity(Intent.createChooser(send, call.getString("title")));
+        call.resolve();
+    }
+
+    /** A page can put the cursor in a field, but the keyboard would stay closed. */
+    @PluginMethod
+    public void showKeyboard(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            getBridge().getWebView().requestFocus();
+            WindowCompat.getInsetsController(getActivity().getWindow(), getBridge().getWebView()).show(WindowInsetsCompat.Type.ime());
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void widgetState(PluginCall call) {
+        boolean canAdd = AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported();
+        call.resolve(new JSObject().put("canAdd", canAdd).put("inUse", Widgets.inUse(getContext())));
+    }
+
+    /** Android asks the user before it adds the widget. */
+    @PluginMethod
+    public void addWidget(PluginCall call) {
+        ComponentName widget = new ComponentName(getContext(), Widgets.byName(call.getString("name")));
+        if (AppWidgetManager.getInstance(getContext()).requestPinAppWidget(widget, null, null)) call.resolve();
+        else call.reject("The widget could not be added from here. Add it from the home screen.");
+    }
+
+    @PluginMethod
+    public void showInWidgets(PluginCall call) {
+        Widgets.show(getContext(), call.getString("summary", "{}"));
         call.resolve();
     }
 

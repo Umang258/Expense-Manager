@@ -12,7 +12,7 @@ import { isLocal, setLocal } from './services/mode'
 import { isNative } from './services/platform'
 import { setUp } from './local/api'
 import { setProfile } from './local/db'
-import { getLockState, onLockChangedElsewhere, refreshLock } from './local/lock'
+import { getLockState, onLockChangedElsewhere, refreshLock, setDeviceUnlock } from './local/lock'
 
 initTheme()
 initPrivacy()
@@ -30,7 +30,10 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 // The Android app only keeps records on the phone
-if (isNative) setLocal(true)
+if (isNative) {
+  setLocal(true)
+  setDeviceUnlock((await import('./native/fingerprint')).fingerprint)
+}
 
 // Without an account, the database must be there before the first screen opens
 if (isLocal()) {

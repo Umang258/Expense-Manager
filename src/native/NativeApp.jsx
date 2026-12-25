@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
 import { App } from '@capacitor/app'
 import { useNavigate } from 'react-router-dom'
+import { onLockChange } from '../local/lock'
+import { onPrivacyChange } from '../utils/privacy'
 import { onReminderTap, planReminders } from './reminders'
+import { updateWidgets } from './widgets'
 
-// Connects the Android app to the back button and to reminders. Shows nothing.
+// Connects the Android app to the back button, reminders and widgets. Shows nothing.
 export default function NativeApp() {
   const navigate = useNavigate()
 
@@ -15,15 +18,26 @@ export default function NativeApp() {
         else App.minimizeApp()
       }),
       onReminderTap((to) => navigate(to)),
+      App.addListener('pause', planReminders),
+      // From a widget
+      App.addListener('appUrlOpen', ({ url }) => url.startsWith('expense-manager://add') && navigate('/', { state: { quickAdd: true } })),
     ]
-    const leaving = () => document.visibilityState === 'hidden' && planReminders()
-    document.addEventListener('visibilitychange', leaving)
     planReminders()
     return () => {
       listeners.forEach((l) => l.then((handle) => handle.remove()))
-      document.removeEventListener('visibilitychange', leaving)
     }
   }, [navigate])
+
+  useEffect(() => {
+    // Also when coming back, because the user may just have added a widget
+    const listeners = ['pause', 'resume'].map((name) => App.addListener(name, updateWidgets))
+    const stop = [onLockChange(updateWidgets), onPrivacyChange(updateWidgets)]
+    updateWidgets()
+    return () => {
+      stop.forEach((fn) => fn())
+      listeners.forEach((l) => l.then((handle) => handle.remove()))
+    }
+  }, [])
 
   return null
 }

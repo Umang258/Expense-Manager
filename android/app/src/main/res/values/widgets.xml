@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_text">#1F2937</color>
+    <color name="widget_muted">#6B7280</color>
+    <color name="widget_income">#15803D</color>
+    <color name="widget_expense">#DC2626</color>
+    <string name="widget_month">This month</string>
+    <string name="widget_month_about">Income and expenses this month</string>
+    <string name="widget_days">Last 16 weeks</string>
+    <string name="widget_days_about">Your spending each day, and how many days in a row you made an entry</string>
+    <string name="widget_add">Quick add</string>
+    <string name="widget_add_about">Opens the app ready to type an entry</string>
+</resources>

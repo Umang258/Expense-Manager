@@ -93,6 +93,36 @@ test('the PIN can be changed, and wrong guesses have to wait', async () => {
   await lock.unlock('a longer password')
 })
 
+test("the Android app's fingerprint unlock opens the records, and nothing useful is stored", async () => {
+  let kept
+  let allowed = true
+  lock.setDeviceUnlock({
+    possible: async () => true,
+    seal: async (secret) => { kept = secret; return { data: 'sealed', iv: 'iv' } },
+    open: async (sealed) => {
+      assert.deepEqual(sealed, { data: 'sealed', iv: 'iv' })
+      if (!allowed) throw new Error('cancelled')
+      return kept
+    },
+    forget: async () => { kept = null },
+  })
+  await assert.rejects(lock.enablePasskey('wrong one'), /Wrong/)
+  await lock.enablePasskey('a longer password')
+  assert.equal(lock.getLockState().passkey, true)
+  assert.ok(!(await rawContents()).includes(Buffer.from(kept).toString('latin1')))
+  lock.lockNow()
+  allowed = false
+  await assert.rejects(lock.unlockWithPasskey(), /cancelled/)
+  await assert.rejects(api.transactions.list(), /locked/)
+  allowed = true
+  await lock.unlockWithPasskey()
+  assert.ok((await api.transactions.list()).length > 0)
+  await lock.disablePasskey()
+  assert.equal(lock.getLockState().passkey, false)
+  assert.equal(kept, null)
+  lock.setDeviceUnlock(null)
+})
+
 test('turning the lock off brings the records back', async () => {
   const before = await readAll()
   await assert.rejects(lock.disableLock('nope'), /Wrong/)

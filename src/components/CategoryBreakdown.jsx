@@ -1,6 +1,6 @@
 import { formatCurrency } from '../utils/helpers'
 
-export default function CategoryBreakdown({ report, limit }) {
+export default function CategoryBreakdown({ report, limit, colors = {} }) {
   const rows = Object.entries(report.categoryTotals)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
@@ -16,7 +16,7 @@ export default function CategoryBreakdown({ report, limit }) {
               <span className="w-12 text-right text-app-muted">{percent.toFixed(1)}%</span>
             </div>
             <div className="h-2 bg-app-muted rounded-full overflow-hidden">
-              <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: 'hsl(var(--color-primary))' }} />
+              <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: colors[name] ?? 'hsl(var(--color-primary))' }} />
             </div>
           </li>
         )

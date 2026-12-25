@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useCategories } from '../hooks/useCategories'
+import { colorsByName } from '../utils/categoryStyle'
 import { useTransactions } from '../hooks/useTransactions'
 import { filterByMonth, formatCurrency, getMonthlyReport } from '../utils/helpers'
 import { tooltipProps } from '../utils/chart'
@@ -16,6 +18,8 @@ const CHART_COLORS = ['hsl(var(--color-primary))', 'hsl(var(--color-secondary))'
 export default function Reports() {
   const { user } = useAuth()
   const { transactions, loading, error, refetch } = useTransactions(user?.id)
+  const { categories } = useCategories('expense')
+  const colors = colorsByName(categories)
   const [viewDate, setViewDate] = useState(new Date())
   const year = viewDate.getFullYear()
   const month = viewDate.getMonth() + 1
@@ -35,7 +39,7 @@ export default function Reports() {
   const categoryData = Object.entries(report.categoryTotals).map(([name, amount], i) => ({
     name,
     value: amount,
-    color: CHART_COLORS[i % CHART_COLORS.length],
+    color: colors[name] ?? CHART_COLORS[i % CHART_COLORS.length],
   }))
 
   const last6Months = Array.from({ length: 6 }, (_, i) => {
@@ -148,7 +152,7 @@ export default function Reports() {
               {report.totalExpense === 0 ? (
                 <div className="p-12 text-center text-app-muted">No expenses this month</div>
               ) : (
-                <div className="p-4 sm:p-6"><CategoryBreakdown report={report} /></div>
+                <div className="p-4 sm:p-6"><CategoryBreakdown report={report} colors={colors} /></div>
               )}
             </section>
           </>

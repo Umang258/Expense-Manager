@@ -1,4 +1,4 @@
-import { emptyVault, eraseEverything, fillVault, hasVaultKey, readLock, setVaultKey, writeLock } from './db.js'
+import { convertReceipts, emptyVault, eraseEverything, fillVault, hasVaultKey, readLock, setVaultKey, writeLock } from './db.js'
 
 // The PIN lock. Records are encrypted with one random key. That key is stored only in
 // encrypted form: once for the PIN, and once for fingerprint or face unlock if it is on.
@@ -99,14 +99,27 @@ export async function enableLock(pin) {
   const lock = { digits: /^\d+$/.test(pin), pin: await wrapWithPin(extractable, pin) }
   // From here on, the app holds a copy that can't be read out
   const vaultKey = await unwrap(lock.pin, await keyFromPin(pin, lock.pin.salt, lock.pin.iterations))
-  await fillVault(vaultKey, lock)
+  await fillVault(vaultKey, { ...lock, converting: true })
   await refreshLock()
+  await encryptPhotos()
   announce()
 }
+
+// "converting" stays set until every photo is encrypted, so that it continues at the next
+// unlock if the app is closed before that
+async function encryptPhotos() {
+  const { converting, ...lock } = await readLock()
+  if (!converting) return
+  await convertReceipts(true)
+  await writeLock(lock)
+}
+
+const continuePhotos = () => encryptPhotos().catch((err) => console.error('Could not encrypt all photos:', err.message))
 
 export async function unlock(pin) {
   setVaultKey((await openWithPin(pin)).vaultKey)
   await refreshLock()
+  continuePhotos()
 }
 
 export async function changePin(oldPin, newPin) {
@@ -117,7 +130,10 @@ export async function changePin(oldPin, newPin) {
 }
 
 export async function disableLock(pin) {
-  setVaultKey((await openWithPin(pin)).vaultKey)
+  const { lock, vaultKey } = await openWithPin(pin)
+  setVaultKey(vaultKey)
+  await writeLock({ ...lock, converting: true })
+  await convertReceipts(false)
   await emptyVault()
   await refreshLock()
   announce()
@@ -188,6 +204,7 @@ export async function unlockWithPasskey() {
     throw err.name === 'OperationError' ? new Error('That did not work. Use your PIN instead.') : cancelled(err)
   }
   await refreshLock()
+  continuePhotos()
 }
 
 export async function disablePasskey() {

@@ -1,7 +1,7 @@
 import { isDay, occurrence } from '../../server/utils/recurrence.js'
 import { toMinor } from '../utils/money.js'
 import { ACCOUNT_TYPES, LOCAL_FREQUENCIES } from './api.js'
-import { newId, STORES, transact, VERSION } from './db.js'
+import { getReceipt, newId, putReceipt, receiptIds, removeReceipts, STORES, transactAll, VERSION } from './db.js'
 
 // Backup files are JSON. A checksum finds damaged files, and a password encrypts them.
 
@@ -13,32 +13,50 @@ const ITERATIONS = 600000 // makes guessing the password slow
 const UPGRADES = [
   (data) => ({ ...data, goals: [], goalEntries: [], people: [] }), // version 1 to 2
   (data) => data, // version 2 to 3 only changed how records are encrypted on the device
+  (data) => ({ ...data, profiles: [], places: [], receipts: [] }), // version 3 to 4
 ]
 
 const encode = (value) => new TextEncoder().encode(value)
 const toBase64 = (buffer) => {
-  let binary = ''
-  for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte)
-  return btoa(binary)
+  const bytes = new Uint8Array(buffer)
+  const parts = []
+  for (let i = 0; i < bytes.length; i += 32768) parts.push(String.fromCharCode(...bytes.subarray(i, i + 32768)))
+  return btoa(parts.join(''))
 }
 const fromBase64 = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
 
+// All records of all profiles, without receipt photos
 export const readAll = () =>
-  transact(STORES, 'readonly', async (db) => {
+  transactAll(STORES, 'readonly', async (db) => {
     const data = {}
     for (const store of STORES) data[store] = await db.getAll(store)
     return data
   })
 
 // Swaps everything in one step. If it fails, what was there before stays.
-export function replaceAll(data) {
+export async function replaceAll(data) {
   check(data)
-  return transact(STORES, 'readwrite', async (db) => {
+  const receipts = data.receipts ?? []
+  // Photos go first and old ones are removed last. If this stops part way, the records
+  // are still either all old or all new.
+  for (const r of receipts) await putReceipt({ ...r, data: fromBase64(r.data).buffer })
+  await transactAll(STORES, 'readwrite', async (db) => {
     for (const store of STORES) {
       await db.clear(store)
       for (const item of data[store]) await db.put(store, item)
     }
   })
+  const kept = new Set(receipts.map((r) => r.id))
+  await removeReceipts((await receiptIds()).filter((id) => !kept.has(id)))
+}
+
+async function readReceipts() {
+  const receipts = []
+  for (const id of await receiptIds()) {
+    const { data, ...receipt } = await getReceipt(id)
+    receipts.push({ ...receipt, data: toBase64(data) })
+  }
+  return receipts
 }
 
 const isText = (v) => typeof v === 'string'
@@ -66,6 +84,10 @@ export function check(data) {
   all('accounts', (a) =>
     isText(a.name) && a.name && ACCOUNT_TYPES.includes(a.type) && Number.isSafeInteger(a.openingMinor) && typeof a.closed === 'boolean' &&
     isOptional(a.limitMinor, isPositive) && isOptional(a.statementDay, isDayOfMonth) && isOptional(a.dueDay, isDayOfMonth))
+  all('profiles', (p) => isText(p.name) && p.name)
+  all('places', (p) => isText(p.name) && p.name && isText(p.location))
+  const isPhoto = (r) => isText(r?.id) && /^image\/(webp|jpeg|png)$/.test(r.type) && isText(r.data) && /^[A-Za-z0-9+/]+=*$/.test(r.data)
+  if (data.receipts !== undefined && !(Array.isArray(data.receipts) && data.receipts.every(isPhoto))) bad('some receipts are damaged')
   all('people', (p) => isText(p.name) && p.name && Number.isSafeInteger(p.openingMinor) && (p.dueDay === '' || isDay(p.dueDay)))
   all('goals', (g) => isText(g.name) && g.name && isPositive(g.targetMinor) && (g.deadline === '' || isDay(g.deadline)))
   all('goalEntries', (e) => goalIds.has(e.goalId) && isDay(e.day) && Number.isSafeInteger(e.amountMinor))
@@ -94,7 +116,7 @@ async function makeKey(password, salt, iterations) {
 const checksum = async (value) => toBase64(await crypto.subtle.digest('SHA-256', encode(value)))
 
 export async function createBackup(password = '') {
-  const data = JSON.stringify(await readAll())
+  const data = JSON.stringify({ ...(await readAll()), receipts: await readReceipts() })
   const file = { app: APP, version: VERSION, createdAt: new Date().toISOString() }
   if (!password) return JSON.stringify({ ...file, checksum: await checksum(data), data })
   const salt = crypto.getRandomValues(new Uint8Array(16))
@@ -151,6 +173,8 @@ export function fromOnlineAccount({ categories, transactions, budgets, recurring
     goals: [],
     goalEntries: [],
     people: [],
+    profiles: [],
+    places: [],
     accounts: [account],
     categories: categories.map(({ id, name, type }) => ({ id, name, type })),
     transactions: transactions.map((t) => ({

@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { createTransaction, updateTransaction } from '../services/outbox'
 import Modal from './Modal'
 import Dropdown from './Dropdown'
+import ReceiptField from './ReceiptField'
+import { useList } from '../hooks/useList'
+import { api } from '../services/api'
+import { isLocal } from '../services/mode'
 import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { format } from 'date-fns'
@@ -15,10 +19,12 @@ function toDateStr(val) {
   return format(d, 'yyyy-MM-dd')
 }
 
-export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, onSuccess }) {
+export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, firstPhoto, onSuccess }) {
   const [duplicating, setDuplicating] = useState(false)
   const isEdit = !!transaction && !duplicating
   const { accounts } = useAccounts()
+  const [places, refetchPlaces] = useList('places')
+  const [receipt, setReceipt] = useState(null)
   // A closed account can only stay on a transaction that already uses it
   const accountOptions = accounts.filter((a) => !a.closed || (isEdit && a.id === transaction.accountId))
   const { categories: available, loading } = useCategories(type)
@@ -31,6 +37,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     register,
     handleSubmit,
     reset,
+    getValues,
     setValue,
     setError,
     watch,
@@ -46,6 +53,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       paymentMethod: '',
       accountId: '',
       merchant: '',
+      location: '',
     },
   })
 
@@ -61,6 +69,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         paymentMethod: transaction.paymentMethod || '',
         accountId: transaction.accountId || '',
         merchant: transaction.merchant || '',
+        location: transaction.location || '',
       })
     } else if (isOpen && !transaction) {
       reset({
@@ -73,9 +82,41 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         paymentMethod: '',
         accountId: '',
         merchant: '',
+        location: '',
       })
     }
+    if (isOpen) setReceipt(transaction?.receiptId ? { id: transaction.receiptId } : null)
   }, [isOpen, transaction, type, reset])
+
+  const chooseCategory = useCallback((category) => {
+    setValue('categoryId', category?.id ?? '')
+    setValue('categoryName', category?.name ?? '')
+  }, [setValue])
+
+  // Chooses the default category in a new transaction
+  const fallback = available.find((c) => c.isDefault)
+  useEffect(() => {
+    if (isOpen && !transaction && fallback && !getValues('categoryId')) chooseCategory(fallback)
+  }, [isOpen, transaction, fallback, getValues, chooseCategory])
+
+  const choosePlace = (place) => {
+    setValue('merchant', place.name)
+    setValue('location', place.location)
+    const category = available.find((c) => c.id === place.categoryId)
+    if (category) chooseCategory(category)
+  }
+
+  const savePlace = async () => {
+    const { merchant, location, categoryId } = getValues()
+    await api.places.save(null, { name: merchant, location, categoryId }).then(refetchPlaces, (err) => setError('root', { message: err.message }))
+  }
+
+  // What was typed already is kept
+  const fillFromReceipt = useCallback(({ amount, date, merchant }) => {
+    if (amount && !getValues('amount')) setValue('amount', amount)
+    if (date) setValue('date', date)
+    if (merchant && !getValues('merchant')) setValue('merchant', merchant)
+  }, [getValues, setValue])
 
   const onSubmit = async (data) => {
     const amount = parseFloat(data.amount)
@@ -90,8 +131,9 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       date: data.date,
     }
     if (data.paymentMethod) payload.paymentMethod = data.paymentMethod
-    if (accountId) Object.assign(payload, { accountId, merchant: data.merchant.trim() })
+    if (accountId) Object.assign(payload, { accountId, merchant: data.merchant.trim(), location: data.location.trim() })
     try {
+      if (isLocal()) payload.receiptId = receipt?.blob ? await api.receipts.add(receipt.blob) : (receipt?.id ?? null)
       if (isEdit) {
         await updateTransaction(transaction, payload)
       } else {
@@ -109,6 +151,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
 
   const startDuplicate = () => {
     setDuplicating(true)
+    setReceipt(null) // each photo belongs to one transaction
     setValue('date', format(new Date(), 'yyyy-MM-dd'))
   }
 
@@ -141,11 +184,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
           <label className="block text-sm font-medium text-app mb-2">Category *</label>
           <Dropdown
             value={watch('categoryId')}
-            onChange={(id) => {
-              const cat = categories.find((c) => c.id === id)
-              setValue('categoryId', id)
-              setValue('categoryName', cat?.name || '')
-            }}
+            onChange={(id) => chooseCategory(categories.find((c) => c.id === id))}
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             placeholder="Select category"
             disabled={loading}
@@ -166,6 +205,22 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
             <div>
               <label htmlFor={`merchant-${type}`} className="block text-sm font-medium text-app mb-2">{type === 'income' ? 'Received from' : 'Merchant'}</label>
               <input id={`merchant-${type}`} type="text" {...register('merchant')} className={inputClass} placeholder="Optional" />
+              {places.length > 0 && !watch('merchant') && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {places.slice(0, 6).map((p) => (
+                    <button key={p.id} type="button" onClick={() => choosePlace(p)} className="px-3 py-1.5 rounded-full text-sm border border-app text-app hover:bg-app-muted">
+                      {p.favorite && '★ '}{p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <label htmlFor={`location-${type}`} className="block text-sm font-medium text-app mb-2">Location</label>
+              <input id={`location-${type}`} type="text" {...register('location')} className={inputClass} placeholder="Optional" />
+              {watch('merchant')?.trim() && !places.some((p) => p.name.toLowerCase() === watch('merchant').trim().toLowerCase()) && (
+                <button type="button" onClick={savePlace} className="mt-2 text-sm font-medium text-app-primary hover:underline">Save as a place</button>
+              )}
             </div>
           </>
         )}
@@ -188,6 +243,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
             />
           </div>
         )}
+        {isLocal() && isOpen && <ReceiptField receipt={receipt} onChange={setReceipt} onRead={fillFromReceipt} firstPhoto={firstPhoto} />}
         {errors.root && <p className="text-sm" role="alert" style={{ color: 'hsl(var(--color-error))' }}>{errors.root.message}</p>}
         <div className="flex gap-3 pt-2">
           <button type="button" onClick={handleClose} className={btnSecondary}>Cancel</button>

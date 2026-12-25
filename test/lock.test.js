@@ -11,6 +11,7 @@ globalThis.localStorage = {
 
 const { localApi: api, setUp } = await import('../src/local/api.js')
 const { readAll, replaceAll } = await import('../src/local/backup.js')
+const { receiptIds } = await import('../src/local/db.js')
 const lock = await import('../src/local/lock.js')
 
 const PIN = '482913'
@@ -37,25 +38,30 @@ test('a PIN encrypts everything, and only it opens the records', async () => {
   await setUp()
   const food = (await api.categories.list('expense'))[0]
   const add = (note) => api.transactions.create({ type: 'expense', amount: 12.34, categoryId: food.id, date: today, note })
+  const receiptId = await api.receipts.add(new Blob(['fake photo'], { type: 'image/webp' }))
+  await api.transactions.create({ type: 'expense', amount: 1, categoryId: food.id, date: today, note: 'photo', receiptId })
   await add('secret lunch')
   assert.match(await rawContents(), /secret lunch/)
+  assert.match(await rawContents(), /fake photo/)
   const before = await readAll()
 
   for (const weak of ['12345', '111111', '123456', '654321']) await assert.rejects(lock.enableLock(weak))
   await lock.enableLock(PIN)
-  assert.doesNotMatch(await rawContents(), /secret lunch|Cash|1234/)
+  assert.doesNotMatch(await rawContents(), /secret lunch|Cash|1234|fake photo/)
   assert.deepEqual(await readAll(), before)
+  assert.equal(await (await api.receipts.get(receiptId)).text(), 'fake photo')
   await add('later')
-  assert.equal((await api.transactions.list()).length, 2)
+  assert.equal((await api.transactions.list()).length, 3)
 
   lock.lockNow()
   assert.equal(lock.getLockState().locked, true)
   await assert.rejects(api.transactions.list(), /locked/)
   await assert.rejects(add('no'), /locked/)
+  await assert.rejects(api.receipts.get(receiptId), /locked/)
   await assert.rejects(lock.unlock('000001'), /Wrong/)
   await assert.rejects(api.transactions.list(), /locked/)
   await lock.unlock(PIN)
-  assert.equal((await api.transactions.list()).length, 2)
+  assert.equal((await api.transactions.list()).length, 3)
 })
 
 test('changes at the same time are all kept', async () => {
@@ -93,6 +99,7 @@ test('turning the lock off brings the records back', async () => {
   await lock.disableLock('a longer password')
   assert.deepEqual(await readAll(), before)
   assert.match(await rawContents(), /secret lunch/)
+  assert.match(await rawContents(), /fake photo/)
   assert.equal(lock.getLockState().enabled, false)
 })
 
@@ -104,4 +111,5 @@ test('a forgotten PIN: erasing gives an empty app', async () => {
   assert.equal((await api.transactions.list()).length, 0)
   assert.equal((await api.accounts.list()).length, 1)
   assert.doesNotMatch(await rawContents(), /secret lunch/)
+  assert.equal((await receiptIds()).length, 0)
 })

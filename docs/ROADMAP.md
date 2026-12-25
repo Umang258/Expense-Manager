@@ -14,16 +14,17 @@
 | Area | Before | Status |
 |---|---|---|
 | Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Phase 2: goals, due soon, saved this month. Missing: customisation |
-| Transactions | Add, edit, delete, quick add | Phase 1: duplicate, account, merchant. Missing: location, receipts |
+| Transactions | Add, edit, delete, quick add | Phase 1: duplicate, account, merchant. Phase 4: location, receipts, saved places |
 | Accounts and transfers | None | Phase 1 |
 | Budgets | Monthly, overall and per category, 2 alert levels | Phase 2: yearly, forecast, levels at 50, 75, 90 and 100% |
 | Goals, credit cards, lending | None | Phase 2. Reminders are shown in the app only. |
 | Recurring | Weekly, monthly, yearly | Phase 2: daily, every N days to years, pause, skip, transfers |
 | Reports | Monthly, print to PDF, CSV export | Missing: yearly, custom period, account, payment mode |
-| Categories | Custom names | Missing: colours, icons, default |
-| Search | Text, category, type, date | Phase 1: account, merchant. Missing: amount range, location |
+| Categories | Custom names | Phase 4: colours, icons, default (device mode) |
+| Search | Text, category, type, date | Phase 1: account, merchant. Phase 4: location. Missing: amount range |
 | No sign-up, on-device storage | None | Phase 1 |
 | Backup file | None | Phase 1: encrypted, checked, replace. Missing: merge |
+| Receipts, text recognition, profiles | None | Phase 4 |
 | Everything else in the brief | None | Phases 3 to 7 |
 
 ## Phases
@@ -31,7 +32,7 @@
 1. **Foundation (done):** on-device database, exact money, accounts, transfers, corrections, use without sign-up, backup files, copying an online account.
 2. **Planning (done):** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
 3. **Security (done):** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
-4. **Capture:** receipts, on-device text recognition, saved places, profiles, category colours and icons.
+4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out:** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders:** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
 7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
@@ -44,6 +45,14 @@
 - The open key is only in memory, so closing or reloading the app locks it.
 - Limits: a six-digit PIN can be guessed by someone who copies the browser's files and has strong hardware. A long password can't, in practice. The browser may keep traces of old unencrypted data on disk for a while after the lock is turned on. The wait after wrong attempts only slows down someone using the app itself.
 - Online accounts still keep their sign-in token in browser storage. Moving it to a secure cookie is item 19 of the checklist, in phase 8.
+
+## How receipts and profiles work
+
+- Photos are made smaller on the device (up to 1600 pixels), which also removes hidden details such as the location. Each is stored separately in `receipts`, and encrypted with the same key while the lock is on.
+- Text is read by Tesseract in the browser. Its files come from this app's own address (`/ocr/`, see `vite.config.js`), about 7 MB on first use, then kept for offline use. The photo isn't sent anywhere. Only English is included.
+- `src/utils/receiptText.js` guesses the amount, date and shop. The guess only fills in the form, and nothing is saved until the user saves it. Blurred or handwritten receipts may not be read correctly.
+- Backups include every profile and photo, so files with many receipts are large.
+- Every record belongs to a profile. `transact` in `src/local/db.js` only shows the current profile's records, so screens can't mix them. Backups use `transactAll`. The lock covers all profiles together.
 
 ## What a website can't do
 

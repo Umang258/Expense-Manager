@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { useAuth } from '../context/AuthContext'
 import { createBackup, openBackup, replaceAll } from '../local/backup'
 import { useLock } from '../hooks/useLock'
+import { restart } from '../services/restart'
 import { useOutbox } from '../services/outbox'
 import { copyToDevice, hasLocalRecords } from '../services/moveToDevice'
 import { formatDate } from '../utils/helpers'
@@ -13,12 +14,6 @@ const inputClass =
   'w-full px-4 py-2.5 rounded-xl border border-app bg-app-elevated text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.25)] focus:border-[hsl(var(--color-primary))]'
 const primaryClass = 'px-4 py-2.5 rounded-xl text-white font-medium disabled:opacity-50 bg-app-primary'
 const secondaryClass = 'px-4 py-2.5 rounded-xl font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50'
-
-// Everything on screen is reloaded, because all of it may have changed
-function restart() {
-  localStorage.removeItem('recurringRun:local')
-  window.location.assign('/')
-}
 
 function OnlineData({ run, busy }) {
   const { startOnDevice } = useAuth()

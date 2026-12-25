@@ -3,8 +3,9 @@ import { FREQUENCIES, nextDay } from '../../server/utils/recurrence.js'
 import { DEFAULT_CATEGORIES } from '../../server/utils/defaultCategories.js'
 import { fromMinor, toMinor } from '../utils/money.js'
 import { cardStatus } from './creditCard.js'
-import { newId, transact } from './db.js'
+import { getProfile, MAIN_PROFILE, newId, removeReceipts, transact } from './db.js'
 import { goals, people } from './planning.js'
+import { places, profiles, receipts } from './extras.js'
 import { fail, find, newestFirst, openAccounts, pickAccount, readAmount, readDay, text } from './shared.js'
 
 // Does the same job as the server, with the same methods and results, but keeps
@@ -44,6 +45,8 @@ const transactionJson = (t, accounts) => ({
   categoryName: t.categoryName,
   note: t.note,
   merchant: t.merchant,
+  location: t.location ?? '',
+  receiptId: t.receiptId ?? null,
   paymentMethod: t.paymentMethod,
   date: t.day,
   recurring: Boolean(t.recurringKey),
@@ -172,6 +175,19 @@ const categories = {
   create: (name, type) => saveCategory(null, name, type),
   update: (id, name) => saveCategory(id, name),
 
+  // The default category is chosen for you when nothing else fits. There is one for
+  // income and one for expenses.
+  style: (id, { icon, color, isDefault }) =>
+    transact(['categories'], 'readwrite', async (db) => {
+      const category = await find(db, 'categories', id, 'Category')
+      if (isDefault) {
+        for (const c of await db.getAll('categories')) {
+          if (c.type === category.type && c.isDefault) await db.put('categories', { ...c, isDefault: false })
+        }
+      }
+      await db.put('categories', { ...category, icon: text(icon).slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(color) ? color : '', isDefault: Boolean(isDefault) })
+    }),
+
   // Transactions are kept, and still show the category name they were saved with
   delete: (id) =>
     transact(['categories', 'budgets'], 'readwrite', async (db) => {
@@ -220,6 +236,8 @@ async function readTransaction(db, data, type, current) {
     ...category,
     note: text(data.note),
     merchant: text(data.merchant),
+    location: text(data.location ?? current?.location),
+    receiptId: (data.receiptId === undefined ? current?.receiptId : data.receiptId) || null,
     paymentMethod: text(data.paymentMethod),
   }
 }
@@ -239,18 +257,25 @@ const transactions = {
       await db.put('transactions', { id: newId(), type: data.type, ...(await readTransaction(db, data, data.type)) })
     }),
 
-  update: (id, data) =>
-    transact(TRANSACTION_STORES, 'readwrite', async (db) => {
+  update: async (id, data) => {
+    const oldReceipt = await transact(TRANSACTION_STORES, 'readwrite', async (db) => {
       const current = await find(db, 'transactions', id, 'Transaction')
       if (!['income', 'expense'].includes(current.type)) fail('This cannot be edited')
-      await db.put('transactions', { ...current, ...(await readTransaction(db, data, current.type, current)) })
-    }),
+      const next = { ...current, ...(await readTransaction(db, data, current.type, current)) }
+      await db.put('transactions', next)
+      return next.receiptId === current.receiptId ? null : current.receiptId
+    })
+    if (oldReceipt) await removeReceipts([oldReceipt])
+  },
 
-  delete: (id) =>
-    transact(['transactions'], 'readwrite', async (db) => {
-      await find(db, 'transactions', id, 'Transaction')
+  delete: async (id) => {
+    const { receiptId } = await transact(['transactions'], 'readwrite', async (db) => {
+      const current = await find(db, 'transactions', id, 'Transaction')
       await db.remove('transactions', id)
-    }),
+      return current
+    })
+    if (receiptId) await removeReceipts([receiptId])
+  },
 }
 
 const RECURRING_STORES = ['recurring', 'accounts', 'categories']
@@ -399,7 +424,8 @@ const budgets = {
     transact(['budgets', 'categories'], 'readwrite', async (db) => {
       const category = categoryId === null ? { categoryId, categoryName: OVERALL_NAME } : await pickCategory(db, categoryId, 'expense')
       const key = period === 'year' ? String(year) : monthKey(year, month)
-      await db.put('budgets', { id: `${categoryId ?? 'overall'}:${key}`, month: key, amountMinor: readAmount(amount), ...category })
+      const suffix = getProfile() === MAIN_PROFILE ? '' : `:${getProfile()}`
+      await db.put('budgets', { id: `${categoryId ?? 'overall'}:${key}${suffix}`, month: key, amountMinor: readAmount(amount), ...category })
     }),
 
   // Earlier amounts go too, because they would otherwise apply again
@@ -428,5 +454,8 @@ export const localApi = {
   budgets,
   goals,
   people,
+  places,
+  profiles,
+  receipts,
   seed: { run: () => transact(['categories'], 'readwrite', seedCategories) },
 }

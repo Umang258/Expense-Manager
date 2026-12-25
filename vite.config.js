@@ -87,7 +87,7 @@ function serviceWorker() {
       const files = Object.keys(bundle)
         .filter((name) => /\.(js|css|woff2)$/.test(name) && !name.startsWith('ocr/'))
         // Fonts for alphabets the app doesn't use are still loaded when needed
-        .filter((name) => !name.endsWith('.woff2') || /inter-latin(-ext)?-/.test(name))
+        .filter((name) => !name.endsWith('.woff2') || /(inter|bricolage-grotesque)-latin(-ext)?-/.test(name))
         .map((name) => `/${name}`)
         .concat('/icon.svg')
         .sort()

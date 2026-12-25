@@ -5,16 +5,17 @@ import { useCategories } from '../hooks/useCategories'
 import { colorsByName } from '../utils/categoryStyle'
 import { useTransactions } from '../hooks/useTransactions'
 import { formatCurrency, getMonthlyReport, getReport } from '../utils/helpers'
-import { tooltipProps } from '../utils/chart'
+import { amountAxisProps, axisProps, gridProps, tooltipProps } from '../utils/chart'
 import { saveCsv } from '../services/files'
 import { getPeriod, getTrend, groupTotals, inPeriod } from '../utils/reports'
 import Dropdown from '../components/Dropdown'
+import IncomeExpenseChart from '../components/IncomeExpenseChart'
 import Skeleton from '../components/Skeleton'
 import LoadError from '../components/LoadError'
 import PrintReport from '../components/PrintReport'
 import CategoryBreakdown from '../components/CategoryBreakdown'
 import Layout from '../components/Layout'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis } from 'recharts'
 import { addMonths, format, startOfMonth, subMonths } from 'date-fns'
 import { fieldClass } from '../utils/constants'
 
@@ -28,7 +29,6 @@ const GROUPS = {
 }
 const cardClass = 'bg-app-elevated rounded-2xl border border-app-light shadow-app overflow-hidden'
 const buttonClass = 'px-4 py-2.5 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50'
-const axis = { tick: { fontSize: 12 }, stroke: 'hsl(var(--color-text-subtle))' }
 
 function Arrow({ label, path, ...props }) {
   return (
@@ -70,9 +70,9 @@ export default function Reports() {
   const highest = report.highestSpendingCategory
   const summary = [
     ['Total Income', formatCurrency(report.totalIncome), 'text-app-income'],
-    ['Total Expenses', formatCurrency(report.totalExpense), 'text-app-expense'],
+    ['Total Expenses', formatCurrency(report.totalExpense), 'text-app'],
     ['Net Savings', formatCurrency(report.netSavings), report.netSavings >= 0 ? 'text-app-income' : 'text-app-expense'],
-    ['Highest Spending', highest ? `${highest.name} (${formatCurrency(highest.amount)})` : 'N/A', 'text-app truncate'],
+    ['Highest Spending', highest ? `${highest.name} (${formatCurrency(highest.amount)})` : 'N/A', 'text-app'],
   ]
 
   return (
@@ -80,7 +80,7 @@ export default function Reports() {
       <div className="space-y-8">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <h1 className="text-2xl font-semibold text-app">Reports</h1>
+            <h1 className="text-2xl lg:text-3xl font-bold text-app">Reports</h1>
             {user?.local && <Link to="/invoices" className={buttonClass}>Invoices</Link>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -120,39 +120,29 @@ export default function Reports() {
               <button type="button" onClick={() => setPrinting(true)} disabled={shown.length === 0} className={buttonClass}>Save as PDF</button>
               <button type="button" onClick={() => saveCsv(shown, fileName)} disabled={shown.length === 0} className={buttonClass}>Export CSV</button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
               {summary.map(([label, value, color]) => (
-                <div key={label} className={`${cardClass} p-6`}>
+                <div key={label} className={`${cardClass} p-4 sm:p-6 min-w-0`}>
                   <p className="text-app-muted text-sm font-medium">{label}</p>
-                  <p className={`mt-1 text-xl font-bold ${color}`}>{value}</p>
+                  <p className={`mt-1 font-display text-xl font-bold break-words ${color}`}>{value}</p>
                 </div>
               ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className={`${cardClass} p-6`}>
-                <h2 className="text-base font-semibold text-app mb-4">Income vs Expense</h2>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={bars}>
-                      <XAxis dataKey="name" {...axis} />
-                      <YAxis tickFormatter={(v) => formatCurrency(v)} width={75} {...axis} />
-                      <Tooltip {...tooltipProps} />
-                      <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <IncomeExpenseChart title="Income vs Expense" data={bars} />
               </div>
               <div className={`${cardClass} p-6`}>
                 <h2 className="text-base font-semibold text-app mb-4">Saved So Far, {period.title}</h2>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={soFar}>
-                      <XAxis dataKey="name" minTickGap={24} {...axis} />
-                      <YAxis tickFormatter={(v) => formatCurrency(v)} width={75} {...axis} />
+                      <CartesianGrid {...gridProps} />
+                      <XAxis dataKey="name" minTickGap={24} {...axisProps} />
+                      <YAxis {...amountAxisProps()} />
                       <Tooltip {...tooltipProps} />
-                      <Line dataKey="saved" name="Saved" stroke="hsl(var(--color-primary))" strokeWidth={2} dot={soFar.length === 1} />
+                      <Line dataKey="saved" name="Saved" stroke="hsl(var(--color-primary))" strokeWidth={2} dot={soFar.length === 1} animationDuration={500} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -171,7 +161,7 @@ export default function Reports() {
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={slices} stroke="hsl(var(--color-bg-elevated))" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={2} dataKey="value">
+                        <Pie data={slices} stroke="hsl(var(--color-bg-elevated))" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={2} animationBegin={0} animationDuration={500} dataKey="value">
                           {slices.map((s) => <Cell key={s.name} fill={s.color} />)}
                         </Pie>
                         <Tooltip {...tooltipProps} />

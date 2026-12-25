@@ -1,4 +1,5 @@
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
 @import "tailwindcss";
 @import "./styles/theme.css";
 
@@ -8,7 +9,10 @@
     background-color: hsl(var(--color-bg));
     color: hsl(var(--color-text));
     -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
   }
+  h1, h2 { font-family: var(--font-display); }
+  :focus-visible { outline: 2px solid hsl(var(--color-primary-text)); outline-offset: 2px; }
 }
 
 /* Theme utilities - change palette in theme.css. Defined with @utility so that
@@ -23,7 +27,12 @@
 @utility border-app-light { border-color: hsl(var(--color-border-light)); }
 @utility bg-app-primary { background-color: hsl(var(--color-primary)); }
 @utility bg-app-primary-light { background-color: hsl(var(--color-primary-light)); }
-@utility text-app-primary { color: hsl(var(--color-primary)); }
+@utility text-app-primary { color: hsl(var(--color-primary-text)); }
+@utility font-display { font-family: var(--font-display); }
+@utility hero { background-color: hsl(var(--color-hero)); color: hsl(var(--color-hero-text)); }
+@utility hero-muted { color: hsl(var(--color-hero-muted)); }
+@utility hero-bar { background-color: hsl(var(--color-hero-bar)); }
+@utility hero-bar-today { background-color: hsl(var(--color-hero-text)); }
 @utility text-app-primary-muted { color: hsl(var(--color-primary-muted)); }
 @utility text-app-income { color: hsl(var(--color-income)); }
 @utility text-app-expense { color: hsl(var(--color-expense)); }
@@ -54,6 +63,10 @@ select option {
   from { opacity: 0; }
 }
 .animate-in { animation: fade-in 0.15s ease-out; }
+@keyframes sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+}
+.sheet-in { animation: sheet-in 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-in, .animate-pulse { animation: none; }
+  .animate-in, .animate-pulse, .sheet-in { animation: none; }
 }

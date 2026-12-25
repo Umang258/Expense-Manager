@@ -32,7 +32,7 @@ export default function SafeToSpend({ budgets, transactions, recurring }) {
   return (
     <section className={cardClass}>
       <h2 className="text-app-muted text-sm font-medium">Safe to Spend Today</h2>
-      <p className={`mt-1 text-4xl font-bold ${left < 0 ? 'text-app-expense' : today > 0 ? 'text-app-income' : 'text-app'}`}>
+      <p className={`mt-1 font-display text-4xl font-bold ${left < 0 ? 'text-app-expense' : 'text-app'}`}>
         {formatCurrency(today)}
       </p>
       <p className="mt-2 text-sm text-app-muted">{detail}</p>

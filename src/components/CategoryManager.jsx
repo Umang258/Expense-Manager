@@ -68,7 +68,7 @@ export default function CategoryManager({ type, categories, onChanged }) {
                   onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
                   className="flex-1 min-w-0 py-1.5 bg-transparent border-b border-app text-app focus:outline-none focus:border-[hsl(var(--color-primary))]"
                 />
-                <button type="submit" disabled={busy || !editing.name.trim()} className="px-3 py-2 text-sm font-semibold disabled:opacity-50" style={{ color: 'hsl(var(--color-primary))' }}>
+                <button type="submit" disabled={busy || !editing.name.trim()} className="px-3 py-2 text-sm font-semibold disabled:opacity-50" style={{ color: 'hsl(var(--color-primary-text))' }}>
                   Save
                 </button>
                 <button type="button" onClick={() => setEditing(null)} className="px-2 py-2 text-sm text-app-muted">

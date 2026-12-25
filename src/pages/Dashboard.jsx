@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { useWide } from '../hooks/useWide'
 import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { useCategories } from '../hooks/useCategories'
@@ -8,12 +9,14 @@ import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import CategoryBreakdown from '../components/CategoryBreakdown'
 import DueSoon from '../components/DueSoon'
 import ProgressBar from '../components/ProgressBar'
 import Reminders from '../components/Reminders'
 import { getDashboard } from '../utils/preferences'
+import IncomeExpenseChart from '../components/IncomeExpenseChart'
+import MonthHero from '../components/MonthHero'
 import QuickAdd from '../components/QuickAdd'
 import SafeToSpend from '../components/SafeToSpend'
 import Insights from '../components/Insights'
@@ -22,20 +25,23 @@ import Dropdown from '../components/Dropdown'
 import { useList } from '../hooks/useList'
 import { useRecurring } from '../hooks/useRecurring'
 import TransactionList from '../components/TransactionList'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
 import { budgetLevel, getForecast } from '../utils/budgets'
 import { sumAmounts } from '../utils/money'
 import { colorsByName } from '../utils/categoryStyle'
-import { tooltipProps } from '../utils/chart'
 import Skeleton from '../components/Skeleton'
 import LoadError from '../components/LoadError'
+
+// On a computer these go in the narrow column. The dark panel is above both.
+const SIDE = ['safeToSpend', 'alerts', 'upcoming', 'budgets', 'goals']
 
 export default function Dashboard() {
   const { user, switchProfile } = useAuth()
   const [profiles] = useList('profiles')
   const now = new Date()
-  const adding = useLocation().state?.quickAdd // from the home screen widget
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const wide = useWide()
   const { transactions, loading, error, refetch, remove } = useTransactions(user?.id)
   const { categories, loading: categoriesLoading } = useCategories()
   const { budgets, alerts, loading: budgetsLoading, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
@@ -44,7 +50,12 @@ export default function Dashboard() {
   const { recurring, loading: recurringLoading, ready: recurringReady } = useRecurring(user?.id)
   // Shown together, so that the sections don't push each other down as they arrive
   const opening = loading || categoriesLoading || budgetsLoading || accountsLoading || recurringLoading
-  const [modalType, setModalType] = useState(null)
+  const [chosenType, setModalType] = useState(null)
+  const modalType = chosenType ?? state?.add // from the + button in Layout
+  const closeModal = () => {
+    setModalType(null)
+    if (state?.add) navigate('/', { replace: true, state: null })
+  }
   const [editingTransaction, setEditingTransaction] = useState(null)
 
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
@@ -76,10 +87,9 @@ export default function Dashboard() {
 
   const cardClass = 'rounded-2xl p-6 shadow-app border border-app-light'
   const statCardClass = cardClass + ' bg-app-elevated'
-  const primaryCardClass = cardClass + ' text-white'
   const sections = {
     quickAdd: (
-      <QuickAdd transactions={transactions} categories={categories} onAdded={refresh} />
+      <QuickAdd transactions={transactions} categories={categories} onAdded={refresh} receipts={user?.local} />
     ),
     safeToSpend: budgetsReady && recurringReady && (
       <SafeToSpend budgets={budgets} transactions={transactions} recurring={recurring} />
@@ -125,26 +135,7 @@ export default function Dashboard() {
         )}
       </>
     ),
-    totals: (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className={primaryCardClass} style={{ background: 'linear-gradient(135deg, hsl(var(--color-primary)) 0%, hsl(var(--color-secondary)) 100%)' }}>
-          <p className="text-white/90 text-sm font-medium">Current Balance</p>
-          <p className="mt-1 text-2xl font-bold">{formatCurrency(balance)}</p>
-        </div>
-        <div className={statCardClass}>
-          <p className="text-app-muted text-sm font-medium">Income This Month</p>
-          <p className="mt-1 text-2xl font-bold text-app-income">{formatCurrency(thisMonth.totalIncome)}</p>
-        </div>
-        <div className={statCardClass}>
-          <p className="text-app-muted text-sm font-medium">Expenses This Month</p>
-          <p className="mt-1 text-2xl font-bold text-app-expense">{formatCurrency(thisMonth.totalExpense)}</p>
-        </div>
-        <div className={statCardClass}>
-          <p className="text-app-muted text-sm font-medium">Saved This Month</p>
-          <p className={`mt-1 text-2xl font-bold ${thisMonth.netSavings < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(thisMonth.netSavings)}</p>
-        </div>
-      </div>
-    ),
+    totals: <MonthHero balance={balance} report={thisMonth} transactions={transactions} now={now} />,
     spending: thisMonth.totalExpense > 0 && (
       <section className={statCardClass}>
         <div className="flex items-center justify-between gap-4 mb-4">
@@ -210,18 +201,7 @@ export default function Dashboard() {
     ),
     chart: (
       <section className={statCardClass}>
-        <h2 className="text-base font-semibold text-app mb-4">Last 6 Months</h2>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={last6Months}>
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="hsl(var(--color-text-subtle))" />
-              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => formatCurrency(v)} stroke="hsl(var(--color-text-subtle))" />
-              <Tooltip {...tooltipProps} />
-              <Bar dataKey="income" fill="hsl(var(--color-income))" name="Income" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" fill="hsl(var(--color-expense))" name="Expense" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <IncomeExpenseChart title="Last 6 Months" data={last6Months} />
       </section>
     ),
     transactions: (
@@ -235,12 +215,16 @@ export default function Dashboard() {
     ),
   }
 
+  const shown = getDashboard().filter((d) => sections[d.id] && (!d.hidden || (state?.quickAdd && d.id === 'quickAdd'))).map((d) => d.id)
+  const show = (ids) => ids.map((id) => <Fragment key={id}>{sections[id]}</Fragment>)
+  const below = shown.filter((id) => id !== 'totals')
+
   return (
     <Layout>
-      <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="text-2xl font-semibold text-app">Dashboard</h1>
+      <div className="space-y-5 lg:space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-1 lg:flex-none items-center justify-between gap-4">
+            <h1 className="text-2xl lg:text-3xl font-bold text-app">{format(now, 'EEEE, d MMMM')}</h1>
             {profiles.length > 1 && (
               <Dropdown
                 value={user.profile}
@@ -250,19 +234,17 @@ export default function Dashboard() {
               />
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden lg:flex shrink-0 gap-2 whitespace-nowrap">
             {user?.local && <Link to="/receipts" className="px-4 py-2.5 rounded-xl font-medium border border-app text-app hover:bg-app-muted transition-colors">Receipts</Link>}
             <button
               onClick={() => setModalType('income')}
-              className="px-4 py-2.5 rounded-xl font-medium text-white shadow-app transition-opacity hover:opacity-95"
-              style={{ backgroundColor: 'hsl(var(--color-income))' }}
+              className="px-4 py-2.5 rounded-xl font-medium border border-app text-app hover:bg-app-muted transition-colors"
             >
               + Add Income
             </button>
             <button
               onClick={() => setModalType('expense')}
-              className="px-4 py-2.5 rounded-xl font-medium text-white shadow-app transition-opacity hover:opacity-95"
-              style={{ backgroundColor: 'hsl(var(--color-expense))' }}
+              className="px-4 py-2.5 rounded-xl font-medium text-white transition-opacity hover:opacity-95 bg-app-primary"
             >
               + Add Expense
             </button>
@@ -275,13 +257,20 @@ export default function Dashboard() {
           <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
-            {getDashboard().filter((d) => !d.hidden || (adding && d.id === 'quickAdd')).map(({ id }) => <Fragment key={id}>{sections[id]}</Fragment>)}
+            {wide ? (
+              <>
+                {show(shown.filter((id) => id === 'totals'))}
+                <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+                  <div className="space-y-6">{show(below.filter((id) => !SIDE.includes(id)))}</div>
+                  <div className="space-y-6">{show(below.filter((id) => SIDE.includes(id)))}</div>
+                </div>
+              </>
+            ) : show(shown)}
           </>
         )}
       </div>
 
-      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} type="income" onSuccess={refresh} />
-      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} type="expense" onSuccess={refresh} />
+      <TransactionModal isOpen={Boolean(modalType)} onClose={closeModal} type={modalType ?? 'expense'} onTypeChange={setModalType} onSuccess={refresh} />
       <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refresh() }} />
     </Layout>
   )

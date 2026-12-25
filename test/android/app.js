@@ -120,7 +120,7 @@ try {
 
   // Back button
   await part('back button', async () => {
-    await button('+ Add Expense').click()
+    await button('Add expense').click()
     await page.getByRole('dialog').waitFor()
     shell('input keyevent BACK')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -406,7 +406,7 @@ try {
     await wait(2000)
     ok((await chart.boundingBox()).height > 20, 'the chart is drawn')
     picture('9-chart')
-    await button('+ Add Expense').click()
+    await button('Add expense').click()
     await page.getByRole('dialog').locator('input[type=number]').click()
     await wait(1500)
     picture('8-keyboard')

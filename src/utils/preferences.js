@@ -28,7 +28,7 @@ export function getStartPage() {
 }
 
 export const DASHBOARD_SECTIONS = {
-  quickAdd: 'Quick add', safeToSpend: 'Safe to spend', alerts: 'Reminders and alerts', totals: 'Balance and totals', spending: 'Spending this month',
+  totals: 'Balance and totals', quickAdd: 'Quick add', safeToSpend: 'Safe to spend', alerts: 'Reminders and alerts', spending: 'Spending this month',
   insights: 'Insights', upcoming: 'Upcoming payments', budgets: 'Budget progress', goals: 'Savings goals', chart: 'Last 6 months', transactions: 'Transactions',
 }
 

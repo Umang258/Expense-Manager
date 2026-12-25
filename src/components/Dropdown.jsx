@@ -46,7 +46,6 @@ export default function Dropdown({
           rounded-xl
           border bg-app-elevated
           text-left text-sm font-medium
-          shadow-sm
           transition-all duration-200
           disabled:opacity-60 disabled:cursor-not-allowed
           ${open
@@ -80,7 +79,7 @@ export default function Dropdown({
               px-4 py-2.5 text-sm cursor-pointer transition-colors
               ${!value ? 'bg-app-primary-light text-app-primary font-medium' : 'text-app-muted hover:bg-app-muted'}
             `}
-            style={!value ? { backgroundColor: 'hsl(var(--color-primary-light))', color: 'hsl(var(--color-primary))' } : {}}
+            style={!value ? { backgroundColor: 'hsl(var(--color-primary-light))', color: 'hsl(var(--color-primary-text))' } : {}}
           >
             {placeholder}
           </div>
@@ -97,7 +96,7 @@ export default function Dropdown({
                   : 'text-app hover:bg-app-muted'
                 }
               `}
-              style={value === opt.value ? { backgroundColor: 'hsl(var(--color-primary-light))', color: 'hsl(var(--color-primary))' } : {}}
+              style={value === opt.value ? { backgroundColor: 'hsl(var(--color-primary-light))', color: 'hsl(var(--color-primary-text))' } : {}}
             >
               {opt.label}
             </div>

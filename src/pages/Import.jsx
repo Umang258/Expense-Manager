@@ -99,7 +99,7 @@ export default function Import() {
   return (
     <Layout>
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold text-app">Import CSV</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold text-app">Import CSV</h1>
         <section className={cardClass}>
           <p className="text-sm text-app-muted">Choose a statement from your bank, or a CSV file from another app. The file is read on this device. You can check everything before it is saved.</p>
           <label className="inline-block px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-app-primary cursor-pointer">

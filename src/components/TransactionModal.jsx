@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { createTransaction, updateTransaction } from '../services/outbox'
 import Modal from './Modal'
@@ -22,7 +22,7 @@ function toDateStr(val) {
   return format(d, 'yyyy-MM-dd')
 }
 
-export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, firstPhoto, onSuccess }) {
+export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, firstPhoto, onSuccess, onTypeChange }) {
   const [duplicating, setDuplicating] = useState(false)
   const isEdit = !!transaction && !duplicating
   const { accounts } = useAccounts()
@@ -61,7 +61,17 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     },
   })
 
+  const wasOpen = useRef(false)
   useEffect(() => {
+    const switched = wasOpen.current && isOpen && !transaction
+    wasOpen.current = isOpen
+    if (switched) {
+      // Keeps what was typed. The categories are different.
+      setValue('type', type)
+      setValue('categoryId', '')
+      setValue('categoryName', '')
+      return
+    }
     if (isOpen && transaction) {
       reset({
         type: transaction.type,
@@ -92,7 +102,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       })
     }
     if (isOpen) setReceipt(transaction?.receiptId ? { id: transaction.receiptId } : null)
-  }, [isOpen, transaction, type, reset])
+  }, [isOpen, transaction, type, reset, setValue])
 
   const chooseCategory = useCallback((category) => {
     setValue('categoryId', category?.id ?? '')
@@ -181,6 +191,13 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={`${isEdit ? 'Edit' : duplicating ? 'Duplicate' : 'Add'} ${type === 'income' ? 'Income' : 'Expense'}`}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {onTypeChange && (
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-app-muted">
+            {['expense', 'income'].map((t) => (
+              <button key={t} type="button" aria-pressed={type === t} onClick={() => onTypeChange(t)} className={`py-2 rounded-lg text-sm font-medium transition-colors ${type === t ? 'bg-app-primary text-white' : 'text-app-muted'}`}>{t === 'expense' ? 'Expense' : 'Income'}</button>
+            ))}
+          </div>
+        )}
         <div>
           <label className="block text-sm font-medium text-app mb-2">Amount{account?.foreign && ` (${account.currency})`} *</label>
           <input
@@ -188,7 +205,8 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
             step={amountStep(account?.currency)}
             min={amountStep(account?.currency)}
             {...register('amount', { required: 'Amount is required', min: { value: Number(amountStep(account?.currency)), message: 'Amount must be positive' } })}
-            className={inputClass}
+            className={`${inputClass} font-display font-bold text-3xl`}
+            inputMode="decimal"
             placeholder="0.00"
           />
           {errors.amount && <p className="mt-1.5 text-sm" style={{ color: 'hsl(var(--color-error))' }}>{errors.amount.message}</p>}

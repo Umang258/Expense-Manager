@@ -5,6 +5,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
     "migrate:categories": "node scripts/migrate-categories.js",
     "test": "node test/prepare.js && node --test test/*.test.js"
   },

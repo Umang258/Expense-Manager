@@ -8,6 +8,7 @@ const load = async () => (isLocal() ? api.accounts.list() : [])
 export function useAccounts() {
   const [accounts, setAccounts] = useState([])
   const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(isLocal)
 
   const refetch = useCallback(
     () =>
@@ -17,7 +18,7 @@ export function useAccounts() {
           setError(null)
         },
         setError
-      ),
+      ).finally(() => setLoading(false)),
     []
   )
 
@@ -25,5 +26,5 @@ export function useAccounts() {
     refetch()
   }, [refetch])
 
-  return { accounts, error, refetch }
+  return { accounts, loading, error, refetch }
 }

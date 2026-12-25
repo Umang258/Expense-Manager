@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import Budget from '../models/Budget.js'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { sendError } from '../utils/log.js'
 
 const router = Router()
 
@@ -63,7 +64,7 @@ router.get('/', async (req, res) => {
       }))
     )
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -98,7 +99,7 @@ router.post('/', async (req, res) => {
       month: budget.month,
     })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -112,7 +113,7 @@ router.delete('/:id', async (req, res) => {
     await Budget.deleteMany({ userId: req.user._id, categoryId: budget.categoryId })
     res.json({ success: true })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -127,7 +128,7 @@ router.get('/alerts', async (req, res) => {
     })
     res.json(alerts.filter((a) => a.percentUsed >= 80))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

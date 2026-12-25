@@ -2,6 +2,8 @@ import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import Layout from './components/Layout'
+import Skeleton from './components/Skeleton'
 import LockScreen from './components/LockScreen'
 import { useAutoLock, useLock } from './hooks/useLock'
 import { amountsHidden, onPrivacyChange } from './utils/privacy'
@@ -22,6 +24,8 @@ const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 
 function PageLoading() {
+  const { user } = useAuth()
+  if (user) return <Layout><Skeleton /></Layout>
   return (
     <div className="min-h-screen flex items-center justify-center bg-app" role="status" aria-label="Loading">
       <div className="w-10 h-10 border-2 border-[hsl(var(--color-primary))] border-t-transparent rounded-full animate-spin" />

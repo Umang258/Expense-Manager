@@ -20,7 +20,7 @@ function deviceUser() {
 function loadSavedUser() {
   if (isLocal()) return deviceUser()
   const saved = localStorage.getItem('user')
-  if (!localStorage.getItem('token') || !saved) return null
+  if (!saved) return null
   try {
     return JSON.parse(saved)
   } catch {
@@ -33,21 +33,14 @@ function loadSavedUser() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadSavedUser)
 
-  const signup = async (email, password, displayName) => {
-    const { user: u, token } = await api.auth.signup(email, password, displayName)
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(u))
+  const start = (u) => {
+    // The time makes every sign-in different, even of the same person
+    localStorage.setItem('user', JSON.stringify({ ...u, signedInAt: Date.now() }))
     setUser(u)
     return u
   }
-
-  const login = async (email, password) => {
-    const { user: u, token } = await api.auth.login(email, password)
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(u))
-    setUser(u)
-    return u
-  }
+  const signup = async (...details) => start(await api.auth.signup(...details))
+  const login = async (...details) => start(await api.auth.login(...details))
 
   // Keeps records on this device from now on, without an account
   const startOnDevice = async () => {
@@ -76,7 +69,7 @@ export function AuthProvider({ children }) {
   }
 
   // Records kept on this device are not deleted by this
-  const logout = () => {
+  const forget = () => {
     setLocal(false)
     setMainCurrency(DEFAULT_CURRENCY)
     lockNow()
@@ -87,9 +80,15 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  const logout = () => {
+    // Nothing is sent for people who never signed in
+    if (localStorage.getItem('user')) api.auth.logout()
+    forget()
+  }
+
   useEffect(() => {
-    window.addEventListener('auth:expired', logout)
-    return () => window.removeEventListener('auth:expired', logout)
+    window.addEventListener('auth:expired', forget)
+    return () => window.removeEventListener('auth:expired', forget)
   }, [])
 
   useEffect(() => {

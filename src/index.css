@@ -48,3 +48,12 @@ select option {
   background: hsl(var(--color-bg-elevated));
   color: hsl(var(--color-text));
 }
+
+/* Pages, windows and menus fade in, unless the device is set to show less movement */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.animate-in { animation: fade-in 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-in, .animate-pulse { animation: none; }
+}

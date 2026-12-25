@@ -5,6 +5,7 @@ import Category from '../models/Category.js'
 import Recurring from '../models/Recurring.js'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { sendError } from '../utils/log.js'
 
 const router = Router()
 
@@ -33,7 +34,7 @@ router.get('/', async (req, res) => {
     const categories = await Category.find(filter).sort({ name: 1 })
     res.json(categories.map(toJson))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -50,7 +51,7 @@ router.post('/', async (req, res) => {
     const category = await Category.create({ userId: req.user._id, name, type })
     res.status(201).json(toJson(category))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -70,7 +71,7 @@ router.put('/:id', async (req, res) => {
     await Promise.all([Transaction, Budget, Recurring].map((Model) => Model.updateMany(...change)))
     res.json(toJson(category))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -83,7 +84,7 @@ router.delete('/:id', async (req, res) => {
     await category.deleteOne()
     res.json({ success: true })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

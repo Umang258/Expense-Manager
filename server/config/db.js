@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { log } from '../utils/log.js'
 
 let pending = null
 
@@ -8,9 +9,9 @@ async function connect() {
     await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/expense-manager', {
       serverSelectionTimeoutMS: 8000,
     })
-    console.log('MongoDB connected')
+    log('info', 'database connected')
   } catch (err) {
-    console.error('MongoDB connection error:', err.message)
+    log('error', 'database connection failed', { message: err.message })
     throw err
   }
 }

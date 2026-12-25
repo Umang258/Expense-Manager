@@ -36,6 +36,20 @@ function ocrFiles() {
   }
 }
 
+// The security headers of the page. The service worker answers with the page itself, so it
+// needs them too. The policy names the small script in index.html by its hash.
+const HEADERS = Object.fromEntries(
+  JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key, h.value])
+)
+
+function checkPolicy(html) {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  const hash = createHash('sha256').update(script).digest('base64')
+  if (!HEADERS['Content-Security-Policy'].includes(`'sha256-${hash}'`)) {
+    throw new Error(`The script in index.html has changed. Put 'sha256-${hash}' in the Content-Security-Policy in vercel.json.`)
+  }
+}
+
 // Writes sw.js with the list of files from this build. The page itself is stored
 // inside it, so the page and its files always come from the same version.
 function serviceWorker() {
@@ -44,7 +58,9 @@ function serviceWorker() {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const html = String(bundle['index.html'].source)
+      const html = String(bundle['index.html'].source).replaceAll('\r\n', '\n')
+      bundle['index.html'].source = html // the same on every computer, or the hash would differ
+      checkPolicy(html)
       const files = Object.keys(bundle)
         .filter((name) => /\.(js|css|woff2)$/.test(name) && !name.startsWith('ocr/'))
         // Fonts for alphabets the app doesn't use are still loaded when needed
@@ -53,8 +69,8 @@ function serviceWorker() {
         .concat('/icon.svg')
         .sort()
       const template = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
-      const version = createHash('sha256').update(template + html + files).digest('hex').slice(0, 12)
-      const values = { __FILES__: files, __INDEX_HTML__: html, __VERSION__: version, __OCR_VERSION__: OCR_VERSION }
+      const version = createHash('sha256').update(template + html + files + JSON.stringify(HEADERS)).digest('hex').slice(0, 12)
+      const values = { __FILES__: files, __INDEX_HTML__: html, __HEADERS__: HEADERS, __VERSION__: version, __OCR_VERSION__: OCR_VERSION }
       const source = template.replace(/self\.(__[A-Z_]+__)/g, (_match, name) => JSON.stringify(values[name]))
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },

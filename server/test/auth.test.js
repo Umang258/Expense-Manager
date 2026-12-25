@@ -90,7 +90,8 @@ test('limit counts are shared between instances and restart after the window', a
 test('password reset', async () => {
   const user = await app.signup('reset@x.io')
   const known = await forgot('reset@x.io')
-  assert.deepEqual(known, await forgot('nobody@x.io'), 'does not reveal which emails have accounts')
+  const unknown = await forgot('nobody@x.io')
+  assert.deepEqual([known.status, known.body], [unknown.status, unknown.body], 'does not reveal which emails have accounts')
   assert.equal('resetToken' in known.body, false)
   await forgot('reset@x.io')
   assert.equal(mails.length, 1, 'a repeat request does not send another email')

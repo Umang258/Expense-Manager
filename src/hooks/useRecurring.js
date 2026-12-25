@@ -5,14 +5,18 @@ import { addDuePayments } from '../services/recurring'
 
 async function load(userId) {
   if (!userId) return []
-  await addDuePayments(userId)
-  return api.recurring.list().catch(() => null)
+  try {
+    await addDuePayments(userId)
+    return await api.recurring.list()
+  } catch {
+    return null
+  }
 }
 
 const NONE = []
 
 export function useRecurring(userId) {
-  const [recurring, setRecurring] = useState(null) // null until it has loaded
+  const [recurring, setRecurring] = useState() // null if it couldn't be loaded
 
   const refetch = useCallback(async () => setRecurring(await load(userId)), [userId])
 
@@ -21,5 +25,5 @@ export function useRecurring(userId) {
     return onSync(refetch)
   }, [userId, refetch])
 
-  return { recurring: recurring ?? NONE, ready: recurring !== null, refetch }
+  return { recurring: recurring ?? NONE, loading: recurring === undefined, ready: Boolean(recurring), refetch }
 }

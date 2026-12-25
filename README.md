@@ -108,7 +108,26 @@ In the Vercel project settings, add these environment variables:
 - `CRON_SECRET` (optional) - long random text that turns on daily reminder emails. They also need the `SMTP_` settings. Vercel starts the daily run between 14:00 and 15:00 UTC (see `crons` in `vercel.json`).
 - `APP_URL` (optional) - public address used in reset links. Defaults to the project's Vercel production address.
 
-Leave `VITE_API_URL` unset.
+Leave `VITE_API_URL` unset. The sign-in cookie only works when the app and the API share one address.
+
+## Monitoring
+
+GitHub checks the live site every hour and emails you if it is down or slow. To check it yourself: `node scripts/monitor.js https://expense-manager-uj.vercel.app`. See [docs/CHECKLIST.md](docs/CHECKLIST.md).
+
+## Database backups
+
+This saves an encrypted copy of everything in the online database. It has every user's records, so keep it private.
+
+1. In `server/.env`, set `BACKUP_MONGODB_URI` to the online database, and `BACKUP_PASSWORD` to a long password. Keep the password somewhere else too. Without it, the backups can't be opened.
+2. Run `npm run backup -- "D:/Backups"` in the `server` folder. It opens the new file again to check it, and keeps the newest 14.
+3. To run it every day on Windows, change the two paths and run this in PowerShell. The computer must be on at that time.
+
+   ```powershell
+   $action = New-ScheduledTaskAction -Execute node -Argument 'scripts/backup.js "D:/Backups"' -WorkingDirectory "C:\path\to\expense-manager\server"
+   Register-ScheduledTask "Expense Manager backup" -Action $action -Trigger (New-ScheduledTaskTrigger -Daily -At 8pm)
+   ```
+
+To restore, run `npm run restore -- <file>` to see what is in it. Then set `RESTORE_MONGODB_URI` to a new, empty database and add `--apply`. It refuses if the database has records.
 
 ## Theme
 
@@ -119,7 +138,7 @@ Edit `src/styles/theme.css` to change the color palette. All colors use CSS vari
 - `--color-income` / `--color-expense` - Semantic colors
 - `--color-text`, `--color-bg`, etc.
 
-Switch themes by adding `.theme-blue` or `.theme-violet` to the `<html>` element.
+The colours people can choose in Settings are the `.theme-` classes there, listed in `src/utils/theme.js`.
 
 ## Project Structure
 

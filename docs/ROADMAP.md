@@ -37,7 +37,7 @@
 5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders (done, Drive needs the owner's client ID):** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
 7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
-8. **The 32-item checklist**, checked against the finished app.
+8. **The 32-item checklist (done, before phase 7):** see [CHECKLIST.md](CHECKLIST.md).
 
 ## How the lock works
 
@@ -45,7 +45,7 @@
 - That key is stored only in encrypted form: once with a key made from the PIN (PBKDF2, 600,000 rounds), and once for fingerprint or face unlock if it is on (WebAuthn `prf`).
 - The open key is only in memory, so closing or reloading the app locks it.
 - Limits: a six-digit PIN can be guessed by someone who copies the browser's files and has strong hardware. A long password can't, in practice. The browser may keep traces of old unencrypted data on disk for a while after the lock is turned on. The wait after wrong attempts only slows down someone using the app itself.
-- Online accounts still keep their sign-in token in browser storage. Moving it to a secure cookie is item 19 of the checklist, in phase 8.
+- Online accounts keep their sign-in in a cookie that scripts can't read. See [CHECKLIST.md](CHECKLIST.md).
 
 ## How receipts and profiles work
 

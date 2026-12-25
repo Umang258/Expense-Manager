@@ -7,6 +7,7 @@ import { initPrivacy } from './utils/privacy'
 import { getStartPage } from './utils/preferences'
 import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
+import { keepSignedIn } from './services/api'
 import { isLocal } from './services/mode'
 import { setUp } from './local/api'
 import { setProfile } from './local/db'
@@ -37,12 +38,16 @@ if (isLocal()) {
     console.error('Could not open the database:', err.message)
   }
 }
+// Another tab signed in or out. All tabs share one sign-in, so this one must follow.
+const userId = (saved) => JSON.parse(saved || 'null')?.id
+window.addEventListener('storage', (e) => e.key === 'user' && userId(e.oldValue) !== userId(e.newValue) && window.location.reload())
+keepSignedIn()
 // Amounts would be read wrongly with the old currency
 window.addEventListener('storage', (e) => e.key === 'currencyChanged' && isLocal() && window.location.reload())
 onLockChangedElsewhere(() => isLocal() && window.location.reload())
 
 // Opens on the page chosen in Settings
-if (window.location.pathname === '/' && (isLocal() || localStorage.getItem('token'))) window.history.replaceState(null, '', getStartPage())
+if (window.location.pathname === '/' && (isLocal() || localStorage.getItem('user'))) window.history.replaceState(null, '', getStartPage())
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

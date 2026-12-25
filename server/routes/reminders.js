@@ -5,6 +5,7 @@ import User from '../models/User.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { emailConfigured } from '../services/email.js'
 import { isTimeZone, sendReminders, unsubscribeToken } from '../services/reminders.js'
+import { log, sendError } from '../utils/log.js'
 
 const router = Router()
 
@@ -24,11 +25,10 @@ router.get('/run', async (req, res) => {
   if (!emailConfigured) return res.status(503).json({ error: 'Reminders need SMTP_HOST, SMTP_USER and SMTP_PASS' })
   try {
     const counts = await sendReminders()
-    console.log('Reminders:', JSON.stringify(counts))
+    log('info', 'reminders', counts)
     res.status(counts.failed ? 500 : 200).json(counts)
   } catch (err) {
-    console.error('Reminders failed:', err.message)
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -73,7 +73,7 @@ router.put('/', async (req, res) => {
     await User.updateOne({ _id: req.user._id }, { $set: changes })
     res.json({ enabled, available: available() })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

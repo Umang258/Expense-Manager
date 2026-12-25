@@ -28,19 +28,21 @@ import { budgetLevel, getForecast } from '../utils/budgets'
 import { sumAmounts } from '../utils/money'
 import { colorsByName } from '../utils/categoryStyle'
 import { tooltipProps } from '../utils/chart'
-import { deleteTransaction } from '../services/outbox'
+import Skeleton from '../components/Skeleton'
 import LoadError from '../components/LoadError'
 
 export default function Dashboard() {
   const { user, switchProfile } = useAuth()
   const [profiles] = useList('profiles')
   const now = new Date()
-  const { transactions, loading, error, refetch } = useTransactions(user?.id)
-  const { categories } = useCategories()
-  const { budgets, alerts, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
-  const { accounts, refetch: refetchAccounts } = useAccounts()
+  const { transactions, loading, error, refetch, remove } = useTransactions(user?.id)
+  const { categories, loading: categoriesLoading } = useCategories()
+  const { budgets, alerts, loading: budgetsLoading, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
+  const { accounts, loading: accountsLoading, refetch: refetchAccounts } = useAccounts()
   const { goals, people } = usePlanning()
-  const { recurring, ready: recurringReady } = useRecurring(user?.id)
+  const { recurring, loading: recurringLoading, ready: recurringReady } = useRecurring(user?.id)
+  // Shown together, so that the sections don't push each other down as they arrive
+  const opening = loading || categoriesLoading || budgetsLoading || accountsLoading || recurringLoading
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
 
@@ -63,7 +65,7 @@ export default function Dashboard() {
   const handleDelete = async (transaction) => {
     if (window.confirm('Delete this transaction?')) {
       try {
-        await deleteTransaction(transaction)
+        await remove(transaction)
         refresh()
       } catch (err) {
         alert('Error deleting transaction: ' + err.message)
@@ -266,10 +268,8 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="w-10 h-10 border-2 border-[hsl(var(--color-primary))] border-t-transparent rounded-full animate-spin" />
-          </div>
+        {opening ? (
+          <Skeleton />
         ) : error && transactions.length === 0 ? (
           <LoadError error={error} onRetry={refetch} />
         ) : (

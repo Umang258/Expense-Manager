@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { format } from 'date-fns'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -18,6 +18,7 @@ import { saveFile } from '../services/files'
 import { isNative } from '../services/platform'
 
 const LAST_BACKUP = 'lastBackup'
+const BackupSettings = isNative ? lazy(() => import('../native/BackupSettings')) : null
 const inputClass =
   'w-full px-4 py-2.5 rounded-xl border border-app bg-app-elevated text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.25)] focus:border-[hsl(var(--color-primary))]'
 const primaryClass = 'px-4 py-2.5 rounded-xl text-white font-medium disabled:opacity-50 bg-app-primary'
@@ -177,6 +178,7 @@ export default function DataSettings() {
         {error && <p role="alert" className="mt-4 text-sm text-app-expense">{error}</p>}
       </div>
     </section>
+    {BackupSettings && <Suspense><BackupSettings onBackup={setLastBackup} /></Suspense>}
     {user?.local && !isNative && driveAvailable && <DriveBackup onRestore={restore} onBackup={setLastBackup} />}
     </>
   )

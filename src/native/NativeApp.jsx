@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { onLockChange } from '../local/lock'
 import { onPrivacyChange } from '../utils/privacy'
 import { onReminderTap, planReminders } from './reminders'
+import { backUpIfDue } from './autoBackup'
 import { updateWidgets } from './widgets'
 
 // Connects the Android app to the back button, reminders and widgets. Shows nothing.
@@ -30,9 +31,10 @@ export default function NativeApp() {
 
   useEffect(() => {
     // Also when coming back, because the user may just have added a widget
-    const listeners = ['pause', 'resume'].map((name) => App.addListener(name, updateWidgets))
-    const stop = [onLockChange(updateWidgets), onPrivacyChange(updateWidgets)]
+    const listeners = ['pause', 'resume'].map((name) => App.addListener(name, () => { updateWidgets(); backUpIfDue() }))
+    const stop = [onLockChange(updateWidgets), onLockChange(backUpIfDue), onPrivacyChange(updateWidgets)]
     updateWidgets()
+    backUpIfDue()
     return () => {
       stop.forEach((fn) => fn())
       listeners.forEach((l) => l.then((handle) => handle.remove()))

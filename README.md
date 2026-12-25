@@ -112,7 +112,7 @@ Leave `VITE_API_URL` unset. The sign-in cookie only works when the app and the A
 
 ## Android app
 
-The same app, with home screen widgets, packaged for Android with [Capacitor](https://capacitorjs.com). It keeps all records on the phone. It has no permission to use the internet, so there are no online accounts and no Google Drive in it.
+The same app, with home screen widgets, automatic backups and a choice of icons, packaged for Android with [Capacitor](https://capacitorjs.com). It keeps all records on the phone. It has no permission to use the internet, so there are no online accounts and no Google Drive in it.
 
 GitHub builds it and tests it on an emulated phone for every change (`.github/workflows/android.yml`). You don't need Android Studio.
 

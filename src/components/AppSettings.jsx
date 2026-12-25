@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { isNative } from '../services/platform'
 import Personalise from './Personalise'
 import { getTheme, setTheme } from '../utils/theme'
 import { install, useInstallState } from '../utils/install'
+
+const IconSettings = isNative ? lazy(() => import('../native/IconSettings')) : null
 
 const THEMES = [
   { value: 'system', label: 'Automatic' },
@@ -44,6 +46,7 @@ export default function AppSettings({ local }) {
           </div>
         </fieldset>
         <Personalise local={local} />
+        {IconSettings && <Suspense><IconSettings /></Suspense>}
         {!isNative && <div>
           <h3 className="text-sm font-medium text-app-muted mb-2">Install</h3>
           {installState === 'installed' && <p className="text-app text-sm">The app is installed on this device.</p>}

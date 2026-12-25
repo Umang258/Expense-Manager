@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backgrounds of the app icons that can be chosen. The same colours are in src/native/IconSettings.jsx. -->
+<resources>
+    <color name="icon_blue">#2563EB</color>
+    <color name="icon_violet">#7C3AED</color>
+    <color name="icon_orange">#C2410C</color>
+    <color name="icon_rose">#CF1746</color>
+    <color name="icon_dark">#111827</color>
+</resources>

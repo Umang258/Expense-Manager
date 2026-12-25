@@ -18,6 +18,7 @@ const toJson = (t) => ({
   date: t.date,
   paymentMethod: t.paymentMethod,
   clientId: t.clientId,
+  recurring: Boolean(t.recurringKey),
 })
 
 router.get('/', async (req, res) => {

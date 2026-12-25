@@ -8,6 +8,8 @@ import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
 import { Link } from 'react-router-dom'
 import CategoryBreakdown from '../components/CategoryBreakdown'
+import QuickAdd from '../components/QuickAdd'
+import SafeToSpend from '../components/SafeToSpend'
 import Insights from '../components/Insights'
 import UpcomingPayments from '../components/UpcomingPayments'
 import { useRecurring } from '../hooks/useRecurring'
@@ -23,8 +25,8 @@ export default function Dashboard() {
   const now = new Date()
   const { transactions, loading, error, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
-  const { budgets, alerts, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
-  const { recurring } = useRecurring(user?.id)
+  const { budgets, alerts, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
+  const { recurring, ready: recurringReady } = useRecurring(user?.id)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
 
@@ -82,6 +84,11 @@ export default function Dashboard() {
           <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
+            <QuickAdd transactions={transactions} categories={categories} onAdded={() => { refetch(); refetchBudgets() }} />
+            {budgetsReady && recurringReady && (
+              <SafeToSpend budgets={budgets} transactions={transactions} recurring={recurring} />
+            )}
+
             {alerts.length > 0 && (
               <div
                 className="rounded-2xl border overflow-hidden"

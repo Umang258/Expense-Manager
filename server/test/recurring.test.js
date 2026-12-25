@@ -46,6 +46,7 @@ test('a deleted transaction does not come back', async () => {
   await add({ note: 'gym' })
   await run()
   const [t] = await transactions('gym')
+  assert.equal(t.recurring, true)
   await as(alice)('DELETE', `/transactions/${t.id}`)
   await run()
   assert.equal((await transactions('gym')).length, 0)

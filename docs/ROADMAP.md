@@ -36,7 +36,7 @@
 4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders (done, Drive needs the owner's client ID):** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
-7. **Android and iPhone apps:** the Android app, with notifications while closed, fingerprint unlock and widgets, is done. Next: app icons, background backups, local network companion. Then iPhone.
+7. **Android and iPhone apps:** the Android app, with notifications while closed, fingerprint unlock, widgets, app icons and automatic backups, is done. Next: local network companion. Then iPhone.
 8. **The 32-item checklist (done, before phase 7):** see [CHECKLIST.md](CHECKLIST.md).
 
 ## How the lock works
@@ -89,6 +89,8 @@
 - The manifest removes the `INTERNET` permission, so Android itself stops the app from going online. The build fails if a package adds it back. Android's own cloud backup and phone-to-phone copy are off too.
 - `DevicePlugin.java` does what a page can't: saving files where the user chooses, printing and PDFs, sharing text, and the colours of the system bars.
 - Reminders are planned for 14 days ahead each time the app is left (`src/native/reminders.js`), because Android can't run the app's code while it is closed. They show no names or amounts unless the user turns that on.
+- Automatic backups (`src/local/autoBackup.js`) are made when the app is opened or left, if one is due and a record has changed. Records only change while the app is used, so nothing has to run while it is closed. They go to a folder the user chose. The newest 10 are kept, and only files with the exact name of an automatic backup are ever deleted. While the lock is on, they need a password.
+- Each app icon is an `activity-alias` in the manifest. Never remove or rename one, or the app disappears from the home screen of whoever chose it.
 - `test/android/app.js` uses the app on an emulated phone, and saves pictures of the screens with each run on GitHub.
 - The app's ID, `io.github.umang258.expensemanager`, can't change after people have installed it.
 - Fingerprint or face unlock (`UnlockPlugin.java`) doesn't use WebAuthn, because web views don't support it. A random secret opens the records' key. The secret is stored encrypted with a key in the phone's key store, which works only right after the person is checked. Adding a new fingerprint to the phone makes that key useless, and then the PIN is needed.
@@ -99,9 +101,9 @@
 | Feature | Why | Needs |
 |---|---|---|
 | Home screen widgets | Not available to websites | The Android app |
-| Changing the app icon | The same | Phase 7 |
+| Changing the app icon | The same | The Android app |
 | Notifications while closed | A website only runs while open. Push messages would need our server to know the schedule. | The Android app |
-| Scheduled backups while closed | The same | Phase 7 |
+| Automatic backups | Browsers ask where to save each file | The Android app |
 | Local network companion | A browser can't accept connections from other devices | Phase 7 |
 | Google Drive | Google requires a registered app | A Google Cloud client ID from the owner, see above |
 | Drive backups without a tap | Google gives websites permission for about an hour at a time | Phase 7 |

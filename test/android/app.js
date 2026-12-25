@@ -132,6 +132,19 @@ try {
     ok(true, 'the back button closes windows and goes back')
   })
 
+  // Before the reminder, which must still open the app with another icon
+  await part('app icon', async () => {
+    const icon = () => shell(`cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ${PKG}`)
+    ok(/IconGreen/.test(icon()), 'starts with the green icon', icon())
+    await go('Settings')
+    await button('Blue icon').click()
+    await until(() => /IconBlue/.test(icon()), 'the blue icon')
+    ok(/launcher|expensemanager/.test(inFront()) && Boolean(shell(`pidof ${PKG}`).trim()), 'the app icon can be changed while the app is open')
+    await button('Blue icon').scrollIntoViewIfNeeded()
+    picture('16-icon')
+    await go('Dashboard')
+  })
+
   // Widgets on the home screen
   const home = async (pattern, message) => {
     shell('input keyevent HOME')
@@ -217,6 +230,37 @@ try {
     const file = findFile('expense-manager-backup-*.json*')
     const backup = JSON.parse(shell(`cat '${file}'`))
     ok(JSON.stringify(backup).includes('grocery') || JSON.stringify(backup).includes('Grocery'), 'the backup file is complete')
+  })
+
+  // Automatic backups
+  await part('automatic backup', async () => {
+    const files = () => shell("ls /sdcard/Documents/Backups 2>/dev/null || true").trim().split(/\s+/).filter(Boolean).sort()
+    shell('mkdir -p /sdcard/Documents/Backups')
+    shell('touch /sdcard/Documents/Backups/holiday.json')
+    await privacy()
+    await button('Set up automatic backups').click()
+    await button('Choose folder').click()
+    await tap(/^Backups$/)
+    await wait(1000)
+    picture('14-folder')
+    await tap(/^use this folder$/i)
+    await tap(/^allow$/i)
+    await page.getByText('Backup saved.').waitFor()
+    ok(files().length === 2, 'the first automatic backup is saved', files().join())
+    picture('15-automatic')
+    await go('Dashboard')
+    await add('5 lunch gum')
+    shell('input keyevent HOME')
+    await wait(3000)
+    ok(files().length === 2, 'no second one on the same day', files().join())
+    const next = new Date(Number(shell('date +%s')) * 1000 + 86400000).toISOString()
+    shell(`date ${next.slice(5, 7)}${next.slice(8, 10)}1105${next.slice(0, 4)}`)
+    await open()
+    await until(() => files().length === 3, 'the backup of the next day')
+    await wait(2000)
+    const saved = JSON.parse(shell(`cat /sdcard/Documents/Backups/${files().filter((f) => f.startsWith('expense')).at(-1)}`))
+    ok(saved.data.includes('gum'), 'the next day, one is made by itself, with the new entry')
+    ok(files().includes('holiday.json'), 'other files in the folder are left alone')
   })
 
   // Save a report as a PDF

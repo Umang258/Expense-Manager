@@ -5,7 +5,7 @@ import { getSafeToSpend } from '../utils/safeToSpend'
 const cardClass = 'rounded-2xl p-6 shadow-app border border-app-light bg-app-elevated'
 
 export default function SafeToSpend({ budgets, transactions, recurring }) {
-  const overall = budgets.find((b) => b.categoryId === null)
+  const overall = budgets.find((b) => b.categoryId === null && b.period !== 'year')
   if (!overall) {
     return (
       <section className={cardClass}>

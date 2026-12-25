@@ -4,7 +4,7 @@ import { getSafeToSpend } from '../src/utils/safeToSpend.js'
 
 const now = new Date(2026, 5, 21, 9) // 10 days left in June, counting today
 const spend = (date, amount, extra) => ({ type: 'expense', date: `${date}T00:00:00.000Z`, amount, ...extra })
-const safe = (transactions = [], recurring = [], budget = 10000, day = now) => getSafeToSpend({ budget, transactions, recurring, now: day })
+const safe = (transactions = [], recurring = [], budget = 10000, day = now) => getSafeToSpend({ budget, transactions, recurring: recurring.map((r) => ({ startDay: r.nextDay, ...r })), now: day })
 
 test('shares what is left between the remaining days', () => {
   assert.deepEqual(safe([spend('2026-06-01', 4000), spend('2026-05-31', 9000), spend('2026-06-02', 500, { type: 'income' })]), {

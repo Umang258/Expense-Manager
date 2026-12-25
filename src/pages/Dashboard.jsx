@@ -3,12 +3,15 @@ import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { useCategories } from '../hooks/useCategories'
 import { useAccounts } from '../hooks/useAccounts'
+import { usePlanning } from '../hooks/usePlanning'
 import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
 import TransactionModal from '../components/TransactionModal'
 import { Link } from 'react-router-dom'
 import CategoryBreakdown from '../components/CategoryBreakdown'
+import DueSoon from '../components/DueSoon'
+import ProgressBar from '../components/ProgressBar'
 import QuickAdd from '../components/QuickAdd'
 import SafeToSpend from '../components/SafeToSpend'
 import Insights from '../components/Insights'
@@ -17,6 +20,7 @@ import { useRecurring } from '../hooks/useRecurring'
 import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
+import { budgetLevel, getForecast } from '../utils/budgets'
 import { sumAmounts } from '../utils/money'
 import { tooltipProps } from '../utils/chart'
 import { deleteTransaction } from '../services/outbox'
@@ -29,6 +33,7 @@ export default function Dashboard() {
   const { categories } = useCategories()
   const { budgets, alerts, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
   const { accounts, refetch: refetchAccounts } = useAccounts()
+  const { goals, people } = usePlanning()
   const { recurring, ready: recurringReady } = useRecurring(user?.id)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
@@ -99,6 +104,8 @@ export default function Dashboard() {
               <SafeToSpend budgets={budgets} transactions={transactions} recurring={recurring} />
             )}
 
+            <DueSoon accounts={accounts} people={people} />
+
             {alerts.length > 0 && (
               <div
                 className="rounded-2xl border overflow-hidden"
@@ -127,14 +134,14 @@ export default function Dashboard() {
                     <p className="text-sm mt-0.5 text-app">
                       {alerts.some((a) => a.type === 'exceeded')
                         ? `${alerts.filter((a) => a.type === 'exceeded').map((a) => a.categoryName).join(', ')} exceeded`
-                        : `${alerts.map((a) => a.categoryName).join(', ')} at 80%+`}
+                        : `${alerts.map((a) => `${a.categoryName} (${Math.floor(a.percentUsed)}%)`).join(', ')} used`}
                     </p>
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className={primaryCardClass} style={{ background: 'linear-gradient(135deg, hsl(var(--color-primary)) 0%, hsl(var(--color-secondary)) 100%)' }}>
                 <p className="text-white/90 text-sm font-medium">Current Balance</p>
                 <p className="mt-1 text-2xl font-bold">{formatCurrency(balance)}</p>
@@ -146,6 +153,10 @@ export default function Dashboard() {
               <div className={statCardClass}>
                 <p className="text-app-muted text-sm font-medium">Expenses This Month</p>
                 <p className="mt-1 text-2xl font-bold text-app-expense">{formatCurrency(thisMonth.totalExpense)}</p>
+              </div>
+              <div className={statCardClass}>
+                <p className="text-app-muted text-sm font-medium">Saved This Month</p>
+                <p className={`mt-1 text-2xl font-bold ${thisMonth.netSavings < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(thisMonth.netSavings)}</p>
               </div>
             </div>
 
@@ -166,26 +177,49 @@ export default function Dashboard() {
               <section className={statCardClass}>
                 <h2 className="text-base font-semibold text-app mb-4">Budget Progress</h2>
                 <div className="space-y-4">
-                  {budgets.map((b) => (
-                    <div key={b.id} className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-medium text-app">{b.categoryName}</span>
-                        <span className={b.percentUsed >= 100 ? 'text-app-expense font-semibold' : b.percentUsed >= 80 ? 'font-medium' : 'text-app-muted'}>
-                          {formatCurrency(b.spent)} / {formatCurrency(b.amount)}
-                        </span>
+                  {budgets.map((b) => {
+                    const level = budgetLevel(b.percentUsed)
+                    const forecast = getForecast({ budget: b, transactions, recurring })
+                    return (
+                      <div key={b.id} className="space-y-2">
+                        <div className="flex justify-between gap-3 text-sm">
+                          <span className="font-medium text-app">{b.categoryName}{b.period === 'year' && ' (year)'}</span>
+                          <span className={b.percentUsed >= 90 ? 'text-app-expense font-semibold' : 'text-app-muted'}>
+                            {formatCurrency(b.spent)} / {formatCurrency(b.amount)}
+                          </span>
+                        </div>
+                        <ProgressBar percent={b.percentUsed} color={level.color} label={b.categoryName} />
+                        <p className="text-xs text-app-muted">
+                          {[
+                            level.label,
+                            b.spent <= b.amount ? `${formatCurrency(b.remaining)} left` : `${formatCurrency(sumAmounts([b.spent, -b.amount]))} over`,
+                            forecast !== null && `about ${formatCurrency(forecast)} by the end of the ${b.period === 'year' ? 'year' : 'month'}`,
+                          ].filter(Boolean).join(' · ')}
+                        </p>
                       </div>
-                      <div className="h-2 bg-app-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.min(b.percentUsed, 100)}%`,
-                            backgroundColor: b.percentUsed >= 100 ? 'hsl(var(--color-expense))' : b.percentUsed >= 80 ? 'hsl(var(--color-warning))' : 'hsl(var(--color-primary))',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
+              </section>
+            )}
+
+            {goals.length > 0 && (
+              <section className={statCardClass}>
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <h2 className="text-base font-semibold text-app">Savings Goals</h2>
+                  <Link to="/planning" className="text-sm font-medium text-app-primary hover:underline">See all</Link>
+                </div>
+                <ul className="space-y-4">
+                  {goals.slice(0, 3).map((g) => (
+                    <li key={g.id} className="space-y-2">
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span className="font-medium text-app truncate">{g.name}</span>
+                        <span className="text-app-muted">{g.percent}% of {formatCurrency(g.target)}</span>
+                      </div>
+                      <ProgressBar percent={g.percent} color={g.percent === 100 ? 'income' : 'primary'} label={g.name} />
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 

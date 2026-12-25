@@ -13,6 +13,7 @@ A responsive web application to manage daily expenses and income, compare income
 - Expense & income tracking with categories
 - Use without an account: records stay on the device and work offline
 - Accounts, transfers and balance corrections (device mode)
+- Savings goals, lending, credit card due dates, yearly budgets and flexible recurring payments (device mode)
 - Backup files, with optional password encryption (device mode)
 - Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
 - Safe to spend today, worked out from the total monthly budget

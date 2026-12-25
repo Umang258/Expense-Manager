@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import Modal from './Modal'
 import Dropdown from './Dropdown'
+import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { api } from '../services/api'
+import { isLocal } from '../services/mode'
 import { PAYMENT_METHODS } from '../utils/constants'
 
 const labelClass = 'block text-sm font-medium text-app mb-2'
 const inputClass =
   'w-full px-4 py-2.5 rounded-xl border border-app bg-app-elevated text-app placeholder:text-app-subtle focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary)/0.25)] focus:border-[hsl(var(--color-primary))]'
+
+const ONLINE_FREQUENCIES = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']]
+const UNITS = [['daily', 'Days'], ['weekly', 'Weeks'], ['monthly', 'Months'], ['yearly', 'Years']]
 
 // Give it a new key each time it opens, so that the form starts fresh
 export default function RecurringModal({ item, onClose, onSaved }) {
@@ -19,16 +24,24 @@ export default function RecurringModal({ item, onClose, onSaved }) {
     note: '',
     paymentMethod: '',
     frequency: 'monthly',
+    interval: 1,
+    accountId: '',
+    toAccountId: '',
     startDay: format(new Date(), 'yyyy-MM-dd'),
     endDay: '',
     ...item,
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const local = isLocal()
+  const transfer = form.type === 'transfer'
+  const { accounts } = useAccounts()
+  // A closed account can only stay on a payment that already uses it
+  const accountOptions = accounts.filter((a) => !a.closed || a.id === item?.accountId || a.id === item?.toAccountId).map((a) => ({ value: a.id, label: a.name }))
   const { categories: available, loading } = useCategories(form.type)
   // Keep showing the payment's category if it has since been deleted
   const categories =
-    item && !loading && !available.some((c) => c.id === item.categoryId)
+    item && !transfer && !loading && !available.some((c) => c.id === item.categoryId)
       ? [...available, { id: item.categoryId, name: item.categoryName }]
       : available
 
@@ -37,7 +50,7 @@ export default function RecurringModal({ item, onClose, onSaved }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.categoryId) return setError('Category is required')
+    if (!transfer && !form.categoryId) return setError('Category is required')
     if (form.endDay && form.endDay < form.startDay) return setError('The last date must be after the first date')
     setSaving(true)
     setError('')
@@ -57,7 +70,7 @@ export default function RecurringModal({ item, onClose, onSaved }) {
       <form onSubmit={handleSubmit} className="space-y-4">
         {!item && (
           <div className="flex gap-2">
-            {['expense', 'income'].map((t) => (
+            {(local ? ['expense', 'income', 'transfer'] : ['expense', 'income']).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -66,7 +79,7 @@ export default function RecurringModal({ item, onClose, onSaved }) {
                 className={`flex-1 py-2.5 rounded-xl text-sm font-medium border ${form.type === t ? 'text-white border-transparent' : 'text-app border-app hover:bg-app-muted'}`}
                 style={form.type === t ? { backgroundColor: 'hsl(var(--color-primary))' } : {}}
               >
-                {t === 'expense' ? 'Expense' : 'Income'}
+                {{ expense: 'Expense', income: 'Income', transfer: 'Transfer' }[t]}
               </button>
             ))}
           </div>
@@ -75,10 +88,22 @@ export default function RecurringModal({ item, onClose, onSaved }) {
           <span className={labelClass}>Amount *</span>
           <input type="number" step="0.01" min="0.01" required value={form.amount} onChange={(e) => set('amount')(e.target.value)} className={inputClass} placeholder="0.00" />
         </label>
-        <div>
+        {accountOptions.length > 0 && (
+          <div>
+            <span className={labelClass}>{transfer ? 'From *' : 'Account *'}</span>
+            <Dropdown value={form.accountId || accountOptions[0].value} onChange={set('accountId')} options={accountOptions} />
+          </div>
+        )}
+        {transfer && (
+          <div>
+            <span className={labelClass}>To *</span>
+            <Dropdown value={form.toAccountId} onChange={set('toAccountId')} options={accountOptions} placeholder="Select account" />
+          </div>
+        )}
+        {!transfer && <div>
           <span className={labelClass}>Category *</span>
           <Dropdown value={form.categoryId} onChange={set('categoryId')} options={categories.map((c) => ({ value: c.id, label: c.name }))} placeholder="Select category" disabled={loading} />
-        </div>
+        </div>}
         <label className="block">
           <span className={labelClass}>Name or note</span>
           <input type="text" value={form.note} onChange={(e) => set('note')(e.target.value)} className={inputClass} placeholder="e.g. House rent, Netflix, Bike EMI" />
@@ -87,8 +112,14 @@ export default function RecurringModal({ item, onClose, onSaved }) {
           <>
             <div>
               <span className={labelClass}>Repeats *</span>
+              {local && (
+                <label className="flex items-center gap-3 mb-2 text-app">
+                  Every
+                  <input type="number" min="1" max="365" step="1" required value={form.interval} onChange={(e) => set('interval')(e.target.value)} className={`${inputClass} !w-24`} />
+                </label>
+              )}
               <div className="flex gap-2">
-                {[['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].map(([value, label]) => (
+                {(local ? UNITS : ONLINE_FREQUENCIES).map(([value, label]) => (
                   <button
                     key={value}
                     type="button"

@@ -3,9 +3,11 @@ import RecurringModal from './RecurringModal'
 import { useRecurring } from '../hooks/useRecurring'
 import { api } from '../services/api'
 import { addDuePayments } from '../services/recurring'
+import { format } from 'date-fns'
+import { isLocal } from '../services/mode'
 import { formatCurrency, formatDate } from '../utils/helpers'
+import { describeSchedule } from '../utils/recurring'
 
-const FREQUENCY_LABELS = { weekly: 'week', monthly: 'month', yearly: 'year' }
 const iconButton = 'p-2.5 rounded-xl text-app-muted hover:text-app hover:bg-app-muted transition-colors'
 
 export default function RecurringManager({ userId, onChanged }) {
@@ -17,6 +19,19 @@ export default function RecurringManager({ userId, onChanged }) {
     await refetch()
     onChanged?.()
   }
+
+  const change = async (action) => {
+    try {
+      await action()
+      await handleSaved()
+    } catch (err) {
+      alert(err.message)
+    }
+  }
+  const handleSkip = (r) => {
+    if (window.confirm(`Skip the payment on ${formatDate(r.nextDay)}?`)) change(() => api.recurring.skip(r.id))
+  }
+  const handlePause = (r) => change(() => api.recurring.setPaused(r.id, !r.paused, format(new Date(), 'yyyy-MM-dd')))
 
   const handleDelete = async (r) => {
     if (!window.confirm(`Stop "${r.note || r.categoryName}"? Transactions already added will be kept.`)) return
@@ -43,8 +58,14 @@ export default function RecurringManager({ userId, onChanged }) {
                   <p className="font-medium text-app truncate">{r.note || r.categoryName}</p>
                   <p className="text-sm text-app-muted">
                     <span className={r.type === 'income' ? 'text-app-income' : ''}>{r.type === 'income' ? '+' : ''}{formatCurrency(r.amount)}</span>
-                    {' '}every {FREQUENCY_LABELS[r.frequency]} · {r.nextDay ? `next ${formatDate(r.nextDay)}` : 'finished'}
+                    {' '}{describeSchedule(r)} · {r.paused ? 'paused' : r.nextDay ? `next ${formatDate(r.nextDay)}` : 'finished'}
                   </p>
+                  {isLocal() && (r.paused || r.nextDay) && (
+                    <p className="mt-1 flex gap-4 text-sm font-medium">
+                      {r.nextDay && <button type="button" onClick={() => handleSkip(r)} className="py-1 text-app-primary hover:underline">Skip next</button>}
+                      <button type="button" onClick={() => handlePause(r)} className="py-1 text-app-primary hover:underline">{r.paused ? 'Resume' : 'Pause'}</button>
+                    </p>
+                  )}
                 </div>
                 <button type="button" onClick={() => setOpen(r)} className={iconButton} aria-label={`Edit ${r.note || r.categoryName}`} title="Edit">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>

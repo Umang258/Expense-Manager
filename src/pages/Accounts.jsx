@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import { AccountModal, AdjustModal, TransferModal } from '../components/AccountForms'
+import ProgressBar from '../components/ProgressBar'
 import { useAccounts } from '../hooks/useAccounts'
 import { api } from '../services/api'
+import { budgetLevel } from '../utils/budgets'
 import { ACCOUNT_TYPE_LABELS } from '../utils/constants'
 import { formatCurrency, formatDate } from '../utils/helpers'
 import { sumAmounts } from '../utils/money'
@@ -10,6 +12,26 @@ import { sumAmounts } from '../utils/money'
 const PAGE_SIZE = 20
 const cardClass = 'rounded-2xl p-4 sm:p-6 shadow-app border border-app-light bg-app-elevated'
 const buttonClass = 'px-3 py-2 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50'
+
+function CardDetails({ card }) {
+  const rows = [
+    card.limit !== null && ['Available credit', `${formatCurrency(card.available)} of ${formatCurrency(card.limit)}`],
+    card.dueDate && ['Amount due', card.amountDue > 0 ? `${formatCurrency(card.amountDue)} by ${formatDate(card.dueDate)}` : 'Nothing due'],
+    card.dueDate && ['Next statement', formatDate(card.nextStatementDate)],
+  ].filter(Boolean)
+  if (rows.length === 0) return null
+  return (
+    <dl className="mt-3 space-y-1 text-sm">
+      {card.limit !== null && <ProgressBar percent={(card.outstanding / card.limit) * 100} color={budgetLevel((card.outstanding / card.limit) * 100).color} label="Credit used" />}
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3">
+          <dt className="text-app-muted">{label}</dt>
+          <dd className="text-app text-right">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
 function Activity({ account, onChanged }) {
   const [items, setItems] = useState(null)
@@ -22,7 +44,7 @@ function Activity({ account, onChanged }) {
   }, [load, account.balance])
 
   const remove = async (item) => {
-    if (!window.confirm(`Delete this ${item.type === 'transfer' ? 'transfer? It will be removed from both accounts.' : 'adjustment?'}`)) return
+    if (!window.confirm({ transfer: 'Delete this transfer? It will be removed from both accounts.', loan: "Delete this payment? It will be removed from the person's ledger too.", adjustment: 'Delete this adjustment?' }[item.type])) return
     try {
       await api.transactions.delete(item.id)
       await Promise.all([load(), onChanged()])
@@ -46,7 +68,7 @@ function Activity({ account, onChanged }) {
             <span className={`font-semibold ${item.amount < 0 ? 'text-app-expense' : 'text-app-income'}`}>
               {item.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(item.amount))}
             </span>
-            {(item.type === 'transfer' || item.type === 'adjustment') && (
+            {['transfer', 'adjustment', 'loan'].includes(item.type) && (
               <button type="button" onClick={() => remove(item)} className="px-2 py-1.5 rounded-lg text-sm text-app-muted hover:text-app-expense hover:bg-app-muted">Delete</button>
             )}
           </li>
@@ -105,6 +127,7 @@ export default function Accounts() {
                 <span className="block text-sm text-app-muted">{ACCOUNT_TYPE_LABELS[a.type]}{a.closed && ' · Closed'}</span>
                 <span className={`block mt-2 text-xl font-bold ${a.balance < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(a.balance)}</span>
               </button>
+              {a.card && !a.closed && <CardDetails card={a.card} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {!a.closed && <button type="button" onClick={() => setModal({ kind: 'account', account: a })} className={buttonClass}>Edit</button>}
                 {!a.closed && <button type="button" onClick={() => setModal({ kind: 'adjust', account: a })} className={buttonClass}>Correct balance</button>}

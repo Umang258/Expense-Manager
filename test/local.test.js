@@ -162,7 +162,7 @@ test('damaged or foreign backups change nothing', async () => {
   await assert.rejects(openBackup(file.replace('Cash', 'Cosh')), /damaged/)
   await assert.rejects(openBackup(file.slice(0, -20)), /damaged/)
   await assert.rejects(openBackup('{"a":1}'), /not a backup/)
-  await assert.rejects(openBackup(file.replace('"version":1', '"version":99')), /newer version/)
+  await assert.rejects(openBackup(file.replace('"version":2', '"version":99')), /newer version/)
   const broken = (change) => {
     const data = structuredClone(before)
     change(data)

@@ -6,18 +6,19 @@
 - **Online accounts keep working** with the features they have today. New record types are built only for the device. An online account can be copied to the device in Settings.
 - **Money is stored in whole paise** (`src/utils/money.js`).
 - **Balances are calculated** from the opening balance and history, never stored. A transfer is one record, so it can't be half saved.
-- **Database upgrades** are steps in `src/local/db.js`. Backups carry the same version number.
+- **Database upgrades** are steps in `src/local/db.js`. Backups carry the same version number, and `UPGRADES` in `src/local/backup.js` brings older files up to date.
+- **Money set aside for a goal stays in its account.** Lending changes an account but isn't income or spending.
 
 ## Audit
 
 | Area | Before | Status |
 |---|---|---|
-| Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Missing: goals, customisation |
+| Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Phase 2: goals, due soon, saved this month. Missing: customisation |
 | Transactions | Add, edit, delete, quick add | Phase 1: duplicate, account, merchant. Missing: location, receipts |
 | Accounts and transfers | None | Phase 1 |
-| Budgets | Monthly, overall and per category, 2 alert levels | Missing: yearly, forecast, 4 levels |
-| Goals, credit cards, lending | None | Phase 2 |
-| Recurring | Weekly, monthly, yearly | Missing: daily, custom, pause, skip, transfers |
+| Budgets | Monthly, overall and per category, 2 alert levels | Phase 2: yearly, forecast, levels at 50, 75, 90 and 100% |
+| Goals, credit cards, lending | None | Phase 2. Reminders are shown in the app only. |
+| Recurring | Weekly, monthly, yearly | Phase 2: daily, every N days to years, pause, skip, transfers |
 | Reports | Monthly, print to PDF, CSV export | Missing: yearly, custom period, account, payment mode |
 | Categories | Custom names | Missing: colours, icons, default |
 | Search | Text, category, type, date | Phase 1: account, merchant. Missing: amount range, location |
@@ -28,7 +29,7 @@
 ## Phases
 
 1. **Foundation (done):** on-device database, exact money, accounts, transfers, corrections, use without sign-up, backup files, copying an online account.
-2. **Planning:** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
+2. **Planning (done):** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
 3. **Security:** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
 4. **Capture:** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out:** CSV import, more reports, PDF statements, invoices, currencies.

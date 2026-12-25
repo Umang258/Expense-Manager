@@ -1,22 +1,7 @@
-import { addDays, format, getDate, getDaysInMonth, parseISO } from 'date-fns'
+import { format, getDate, getDaysInMonth } from 'date-fns'
 import { sumAmounts } from './money.js'
+import { upcomingExpenses } from './recurring.js'
 import { dateKey } from './transactions.js'
-
-// Expenses that recurring payments will still add this month
-function upcomingTotal(recurring, from, to) {
-  let total = 0
-  for (const r of recurring) {
-    if (r.type !== 'expense') continue
-    const end = r.endDay && r.endDay < to ? r.endDay : to
-    let day = r.nextDay
-    while (day && day <= end) {
-      if (day >= from) total = sumAmounts([total, r.amount])
-      // Monthly and yearly payments can't come twice in a month
-      day = r.frequency === 'weekly' ? format(addDays(parseISO(day), 7), 'yyyy-MM-dd') : null
-    }
-  }
-  return total
-}
 
 const wholeRupees = (amount) => Math.max(0, Math.floor(amount + 1e-6))
 
@@ -38,7 +23,7 @@ export function getSafeToSpend({ budget, transactions, recurring, now = new Date
     else otherSpending = sumAmounts([otherSpending, t.amount])
   }
 
-  const upcoming = upcomingTotal(recurring, from, to)
+  const upcoming = upcomingExpenses(recurring, from, to)
   const available = sumAmounts([budget, -otherSpending, -upcoming])
   const left = sumAmounts([available, -spentToday]) // for the rest of the month
   return {

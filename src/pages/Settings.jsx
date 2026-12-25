@@ -24,6 +24,7 @@ export default function Settings() {
   const [seeding, setSeeding] = useState(false)
   const [budgetCategory, setBudgetCategory] = useState('')
   const [budgetAmount, setBudgetAmount] = useState('')
+  const [budgetPeriod, setBudgetPeriod] = useState('month')
 
   const handleAddBudget = async (e) => {
     e.preventDefault()
@@ -38,6 +39,7 @@ export default function Settings() {
         categoryId: cat ? cat.id : null,
         categoryName: cat?.name,
         amount,
+        period: budgetPeriod,
         year: now.getFullYear(),
         month: now.getMonth() + 1,
       })
@@ -119,7 +121,7 @@ export default function Settings() {
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Budget Limits</h2>
-            <p className="text-sm text-app-muted mt-0.5">Monthly spending limits. They repeat every month until you change or remove them.</p>
+            <p className="text-sm text-app-muted mt-0.5">Spending limits. They repeat until you change or remove them.</p>
           </div>
           <div className="p-6 space-y-4">
             {budgets.length > 0 && (
@@ -128,7 +130,7 @@ export default function Settings() {
                   <div key={b.id} className="flex items-center justify-between py-2 px-3 rounded-xl bg-app-muted/50">
                     <span className="font-medium text-app">{b.categoryName}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-app-muted text-sm">{formatCurrency(b.amount)}/mo</span>
+                      <span className="text-app-muted text-sm">{formatCurrency(b.amount)}/{b.period === 'year' ? 'year' : 'mo'}</span>
                       <button
                         onClick={() => handleRemoveBudget(b.id)}
                         className="p-1.5 rounded-lg text-app-muted hover:text-app-expense hover:bg-app-expense/10"
@@ -153,6 +155,14 @@ export default function Settings() {
                 placeholder="Select category"
                 className="flex-1 min-w-[140px]"
               />
+              {user?.local && (
+                <Dropdown
+                  value={budgetPeriod}
+                  onChange={(v) => v && setBudgetPeriod(v)}
+                  options={[{ value: 'month', label: 'Every month' }, { value: 'year', label: 'Every year' }]}
+                  className="min-w-[150px]"
+                />
+              )}
               <input
                 type="number"
                 step="0.01"

@@ -89,6 +89,16 @@ public class DevicePlugin extends Plugin {
         target = null;
     }
 
+    // "Save as PDF" has no margins of its own, so the text would touch the edge of the paper
+    private static PrintAttributes withMargins(PrintAttributes from) {
+        PrintAttributes.Builder to = new PrintAttributes.Builder().setMinMargins(new PrintAttributes.Margins(500, 500, 500, 500)); // half an inch
+        if (from.getMediaSize() != null) to.setMediaSize(from.getMediaSize());
+        if (from.getResolution() != null) to.setResolution(from.getResolution());
+        if (from.getColorMode() != 0) to.setColorMode(from.getColorMode());
+        if (from.getDuplexMode() != 0) to.setDuplexMode(from.getDuplexMode());
+        return to.build();
+    }
+
     /** Opens Android's print window, which can save a PDF. Resolves when it has closed. */
     @PluginMethod
     public void print(PluginCall call) {
@@ -103,7 +113,7 @@ public class DevicePlugin extends Plugin {
 
                 @Override
                 public void onLayout(PrintAttributes before, PrintAttributes after, CancellationSignal cancel, LayoutResultCallback callback, Bundle extras) {
-                    page.onLayout(before, after, cancel, callback, extras);
+                    page.onLayout(before, withMargins(after), cancel, callback, extras);
                 }
 
                 @Override

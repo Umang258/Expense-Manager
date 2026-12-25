@@ -1,6 +1,7 @@
+import { formatCurrency } from '../utils/helpers.js'
 import { fromMinor, toMinor } from '../utils/money.js'
 import { newId, transact } from './db.js'
-import { fail, find, newestFirst, pickAccount, readAmount, readDay, text } from './shared.js'
+import { fail, find, newestFirst, pickMainAccount, readAmount, readDay, text } from './shared.js'
 
 const sum = (list) => list.reduce((total, item) => total + item.amountMinor, 0)
 const byCreation = (a, b) => (a.id < b.id ? -1 : 1)
@@ -46,7 +47,7 @@ export const goals = {
       await find(db, 'goals', goalId, 'Goal')
       const minor = readAmount(amount)
       const saved = sum((await db.getAll('goalEntries')).filter((e) => e.goalId === goalId))
-      if (withdraw && minor > saved) fail(`You can take out at most ₹${fromMinor(saved)}`)
+      if (withdraw && minor > saved) fail(`You can take out at most ${formatCurrency(fromMinor(saved))}`)
       await db.put('goalEntries', { id: newId(), goalId, day: readDay(date), amountMinor: withdraw ? -minor : minor })
     }),
 
@@ -105,7 +106,7 @@ export const people = {
     transact(['people', 'transactions', 'accounts'], 'readwrite', async (db) => {
       await find(db, 'people', personId, 'Person')
       const minor = readAmount(amount)
-      const account = await pickAccount(db, accountId)
+      const account = await pickMainAccount(db, accountId)
       await db.put('transactions', {
         id: newId(), type: 'loan', personId, accountId: account.id, amountMinor: gave ? -minor : minor, day: readDay(date), note: text(note),
       })

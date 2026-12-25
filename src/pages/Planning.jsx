@@ -171,7 +171,7 @@ export default function Planning() {
       {modal?.kind === 'goal' && <GoalModal {...props} />}
       {modal?.kind === 'money' && <GoalMoneyModal {...props} />}
       {modal?.kind === 'person' && <PersonModal {...props} />}
-      {modal?.kind === 'loan' && <LoanModal {...props} accounts={accounts.filter((a) => !a.closed)} />}
+      {modal?.kind === 'loan' && <LoanModal {...props} accounts={accounts.filter((a) => !a.closed && !a.foreign)} />}
     </Layout>
   )
 }

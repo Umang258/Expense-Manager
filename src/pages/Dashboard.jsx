@@ -45,7 +45,7 @@ export default function Dashboard() {
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
   // Accounts also count opening balances and corrections. Online accounts don't have them.
   const balance = sumAmounts(
-    user?.local ? accounts.map((a) => a.balance) : transactions.map((t) => (t.type === 'income' ? t.amount : -t.amount))
+    user?.local ? accounts.map((a) => a.mainBalance) : transactions.map((t) => (t.type === 'income' ? t.amount : -t.amount))
   )
   const refresh = () => {
     refetch()

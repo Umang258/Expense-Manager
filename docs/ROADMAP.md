@@ -19,12 +19,13 @@
 | Budgets | Monthly, overall and per category, 2 alert levels | Phase 2: yearly, forecast, levels at 50, 75, 90 and 100% |
 | Goals, credit cards, lending | None | Phase 2. Reminders are shown in the app only. |
 | Recurring | Weekly, monthly, yearly | Phase 2: daily, every N days to years, pause, skip, transfers |
-| Reports | Monthly, print to PDF, CSV export | Missing: yearly, custom period, account, payment mode |
+| Reports | Monthly, print to PDF, CSV export | Phase 5: yearly, all time, custom dates, by account, payment method and merchant, savings trend |
 | Categories | Custom names | Phase 4: colours, icons, default (device mode) |
-| Search | Text, category, type, date | Phase 1: account, merchant. Phase 4: location. Missing: amount range |
+| Search | Text, category, type, date | Phase 1: account, merchant. Phase 4: location. Phase 5: amount range |
 | No sign-up, on-device storage | None | Phase 1 |
 | Backup file | None | Phase 1: encrypted, checked, replace. Missing: merge |
 | Receipts, text recognition, profiles | None | Phase 4 |
+| CSV import, account statements, invoices, currencies | None | Phase 5 |
 | Everything else in the brief | None | Phases 3 to 7 |
 
 ## Phases
@@ -33,7 +34,7 @@
 2. **Planning (done):** goals, credit cards, lending, full recurring schedules, yearly budgets, forecasts, four alert levels.
 3. **Security (done):** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
 4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
-5. **Money in and out:** CSV import, more reports, PDF statements, invoices, currencies.
+5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
 6. **Backup and reminders:** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
 7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
 8. **The 32-item checklist**, checked against the finished app.
@@ -53,6 +54,15 @@
 - `src/utils/receiptText.js` guesses the amount, date and shop. The guess only fills in the form, and nothing is saved until the user saves it. Blurred or handwritten receipts may not be read correctly.
 - Backups include every profile and photo, so files with many receipts are large.
 - Every record belongs to a profile. `transact` in `src/local/db.js` only shows the current profile's records, so screens can't mix them. Backups use `transactAll`. The lock covers all profiles together.
+
+## How currencies, invoices and imports work
+
+- Each profile has a main currency for reports, budgets and goals. It can only be changed while the profile has no amounts. The 48 currencies and their decimals are in `src/utils/currencies.js`. The decimals decide how amounts are stored, so they must never change.
+- An account can use another currency. Its income and expenses store both amounts and the rate that was used (`accountMinor`, `amountMinor`, `rate`), so a new rate doesn't change old reports. Rates are typed in by the user. A transfer between currencies stores what was sent and what arrived.
+- Recurring payments, lending and invoices only work with accounts in the main currency.
+- PDFs are made by the browser's print window (`PrintSheet.jsx`). Sharing an invoice sends its details as text. The PDF can be shared after saving it.
+- The payment of an invoice and its income are saved together. Deleting that income makes the invoice unpaid again.
+- CSV files are read in `src/utils/csv.js`. An import is saved completely or not at all. A row counts as a duplicate if the account already has an entry with the same day, type and amount.
 
 ## What a website can't do
 

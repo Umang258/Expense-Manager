@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { createBackup, openBackup, replaceAll } from '../local/backup'
 import { useLock } from '../hooks/useLock'
@@ -99,6 +100,10 @@ function DeviceData({ run, busy, setMessage }) {
             <button type="submit" disabled={busy} className={secondaryClass}>Open</button>
           </form>
         )}
+      </div>
+      <div className="space-y-3">
+        <h3 className="font-medium">Import</h3>
+        <Link to="/import" className={`inline-block ${secondaryClass}`}>Import a CSV file</Link>
       </div>
     </div>
   )

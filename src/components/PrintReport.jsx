@@ -1,17 +1,14 @@
-import { format } from 'date-fns'
+import PrintSheet, { td, th } from './PrintSheet'
 import { formatCurrency } from '../utils/helpers'
 import { dateKey } from '../utils/transactions'
 
-const th = 'py-1.5 pr-3 text-left font-semibold border-b border-black'
-const td = 'py-1.5 pr-3 align-top border-b border-gray-300'
-
-// Shown only on paper or in a saved PDF
-export default function PrintReport({ date, email, report, transactions }) {
-  const categories = Object.entries(report.categoryTotals).sort((a, b) => b[1] - a[1])
+export default function PrintReport({ title, owner, report, groups, groupLabel, transactions, fileName, onDone }) {
+  const rows = Object.entries(groups)
+  const withAccounts = transactions.some((t) => t.accountName)
   return (
-    <div className="hidden print:block text-black text-sm" data-testid="print-report">
-      <h1 className="text-xl font-bold">Expense report: {format(date, 'MMMM yyyy')}</h1>
-      <p className="mb-6">{email}</p>
+    <PrintSheet fileName={fileName} onDone={onDone}>
+      <h1 className="text-xl font-bold">Expense report: {title}</h1>
+      <p className="mb-6">{owner}</p>
 
       <table className="mb-6">
         <tbody>
@@ -21,13 +18,13 @@ export default function PrintReport({ date, email, report, transactions }) {
         </tbody>
       </table>
 
-      {categories.length > 0 && (
+      {rows.length > 0 && (
         <>
-          <h2 className="text-base font-bold mb-1">Expenses by category</h2>
+          <h2 className="text-base font-bold mb-1">Expenses by {groupLabel.toLowerCase()}</h2>
           <table className="w-full mb-6">
-            <thead><tr><th className={th}>Category</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}>Share</th></tr></thead>
+            <thead><tr><th className={th}>{groupLabel}</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}>Share</th></tr></thead>
             <tbody>
-              {categories.map(([name, amount]) => (
+              {rows.map(([name, amount]) => (
                 <tr key={name} className="break-inside-avoid">
                   <td className={td}>{name}</td>
                   <td className={`${td} text-right`}>{formatCurrency(amount)}</td>
@@ -40,24 +37,20 @@ export default function PrintReport({ date, email, report, transactions }) {
       )}
 
       <h2 className="text-base font-bold mb-1">Transactions</h2>
-      {transactions.length === 0 ? (
-        <p>No transactions this month.</p>
-      ) : (
-        <table className="w-full">
-          <thead><tr><th className={th}>Date</th><th className={th}>Category</th><th className={th}>Payment</th><th className={th}>Note</th><th className={`${th} text-right`}>Amount</th></tr></thead>
-          <tbody>
-            {transactions.map((t) => (
-              <tr key={t.id} className="break-inside-avoid">
-                <td className={`${td} whitespace-nowrap`}>{dateKey(t)}</td>
-                <td className={td}>{t.categoryName}</td>
-                <td className={td}>{t.paymentMethod}</td>
-                <td className={`${td} break-words`}>{t.note}</td>
-                <td className={`${td} text-right whitespace-nowrap`}>{t.type === 'income' ? '+' : '-'}{formatCurrency(t.amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+      <table className="w-full">
+        <thead><tr><th className={th}>Date</th><th className={th}>Category</th><th className={th}>{withAccounts ? 'Account' : 'Payment'}</th><th className={th}>Note</th><th className={`${th} text-right`}>Amount</th></tr></thead>
+        <tbody>
+          {transactions.map((t) => (
+            <tr key={t.id} className="break-inside-avoid">
+              <td className={`${td} whitespace-nowrap`}>{dateKey(t)}</td>
+              <td className={td}>{t.categoryName}</td>
+              <td className={td}>{withAccounts ? t.accountName : t.paymentMethod}</td>
+              <td className={`${td} break-words`}>{[t.merchant, t.note].filter(Boolean).join(' · ')}</td>
+              <td className={`${td} text-right whitespace-nowrap`}>{t.type === 'income' ? '+' : '-'}{formatCurrency(t.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </PrintSheet>
   )
 }

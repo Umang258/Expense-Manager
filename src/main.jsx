@@ -36,6 +36,8 @@ if (isLocal()) {
     console.error('Could not open the database:', err.message)
   }
 }
+// Amounts would be read wrongly with the old currency
+window.addEventListener('storage', (e) => e.key === 'currencyChanged' && isLocal() && window.location.reload())
 onLockChangedElsewhere(() => isLocal() && window.location.reload())
 
 createRoot(document.getElementById('root')).render(

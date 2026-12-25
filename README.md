@@ -22,7 +22,9 @@ A responsive web application to manage daily expenses and income, compare income
 - Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
 - Safe to spend today, worked out from the total monthly budget
 - Dashboard with balance, charts, recent transactions
-- Monthly reports with category breakdown
+- Reports by month, year, any dates or all time, saved as PDF or CSV
+- CSV import with preview and duplicate detection, account statements and invoices (device mode)
+- 48 currencies, with your own exchange rates (device mode)
 - Settings for categories management
 - Theme system (change colors in `src/styles/theme.css`)
 

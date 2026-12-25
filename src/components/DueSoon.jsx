@@ -9,7 +9,7 @@ export default function DueSoon({ accounts, people }) {
   const items = [
     ...accounts
       .filter((a) => a.card?.amountDue > 0)
-      .map((a) => ({ key: a.id, to: '/accounts', day: a.card.dueDate, text: `Pay ${a.name}`, amount: a.card.amountDue })),
+      .map((a) => ({ key: a.id, to: '/accounts', day: a.card.dueDate, text: `Pay ${a.name}`, amount: a.card.amountDue, currency: a.currency })),
     ...people
       .filter((p) => p.balance !== 0)
       .map((p) => ({ key: p.id, to: '/planning', day: p.dueDay, text: p.balance > 0 ? `${p.name} owes you` : `Pay back ${p.name}`, amount: Math.abs(p.balance) })),
@@ -30,7 +30,7 @@ export default function DueSoon({ accounts, people }) {
                 · {i.day < today ? `late, was due ${formatDate(i.day)}` : i.day === today ? 'today' : formatDate(i.day)}
               </span>
             </Link>
-            <span className="font-semibold text-app">{formatCurrency(i.amount)}</span>
+            <span className="font-semibold text-app">{formatCurrency(i.amount, i.currency)}</span>
           </li>
         ))}
       </ul>

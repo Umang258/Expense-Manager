@@ -10,6 +10,9 @@ import { isLocal } from '../services/mode'
 import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { format } from 'date-fns'
+import { amountStep, getMainCurrency } from '../utils/currencies'
+import { formatCurrency } from '../utils/helpers'
+import { sumAmounts } from '../utils/money'
 import { PAYMENT_METHODS } from '../utils/constants'
 
 function toDateStr(val) {
@@ -54,6 +57,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       accountId: '',
       merchant: '',
       location: '',
+      rate: '',
     },
   })
 
@@ -61,7 +65,8 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     if (isOpen && transaction) {
       reset({
         type: transaction.type,
-        amount: transaction.amount,
+        amount: transaction.accountAmount ?? transaction.amount,
+        rate: transaction.rate ?? '',
         categoryId: transaction.categoryId || '',
         categoryName: transaction.categoryName || '',
         note: transaction.note || '',
@@ -83,6 +88,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         accountId: '',
         merchant: '',
         location: '',
+        rate: '',
       })
     }
     if (isOpen) setReceipt(transaction?.receiptId ? { id: transaction.receiptId } : null)
@@ -118,10 +124,17 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     if (merchant && !getValues('merchant')) setValue('merchant', merchant)
   }, [getValues, setValue])
 
+  const account = accountOptions.find((a) => a.id === watch('accountId')) ?? accountOptions.find((a) => !a.foreign) ?? accountOptions[0]
+  const rate = watch('rate') || account?.rate
+  const chooseAccount = (id) => {
+    setValue('accountId', id)
+    setValue('rate', '') // each currency has its own
+  }
+
   const onSubmit = async (data) => {
     const amount = parseFloat(data.amount)
     if (isNaN(amount) || amount <= 0) return
-    const accountId = accountOptions.some((a) => a.id === data.accountId) ? data.accountId : accountOptions[0]?.id
+    const accountId = account?.id
     const payload = {
       type: data.type,
       amount,
@@ -131,7 +144,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       date: data.date,
     }
     if (data.paymentMethod) payload.paymentMethod = data.paymentMethod
-    if (accountId) Object.assign(payload, { accountId, merchant: data.merchant.trim(), location: data.location.trim() })
+    if (accountId) Object.assign(payload, { accountId, merchant: data.merchant.trim(), location: data.location.trim(), ...(account.foreign && { rate }) })
     try {
       if (isLocal()) payload.receiptId = receipt?.blob ? await api.receipts.add(receipt.blob) : (receipt?.id ?? null)
       if (isEdit) {
@@ -169,12 +182,12 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
     <Modal isOpen={isOpen} onClose={handleClose} title={`${isEdit ? 'Edit' : duplicating ? 'Duplicate' : 'Add'} ${type === 'income' ? 'Income' : 'Expense'}`}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-app mb-2">Amount *</label>
+          <label className="block text-sm font-medium text-app mb-2">Amount{account?.foreign && ` (${account.currency})`} *</label>
           <input
             type="number"
-            step="0.01"
-            min="0.01"
-            {...register('amount', { required: 'Amount is required', min: { value: 0.01, message: 'Amount must be positive' } })}
+            step={amountStep(account?.currency)}
+            min={amountStep(account?.currency)}
+            {...register('amount', { required: 'Amount is required', min: { value: Number(amountStep(account?.currency)), message: 'Amount must be positive' } })}
             className={inputClass}
             placeholder="0.00"
           />
@@ -197,11 +210,18 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
             <div>
               <label className="block text-sm font-medium text-app mb-2">Account *</label>
               <Dropdown
-                value={accountOptions.some((a) => a.id === watch('accountId')) ? watch('accountId') : accountOptions[0].id}
-                onChange={(id) => setValue('accountId', id)}
-                options={accountOptions.map((a) => ({ value: a.id, label: a.name }))}
+                value={account.id}
+                onChange={(id) => id && chooseAccount(id)}
+                options={accountOptions.map((a) => ({ value: a.id, label: a.foreign ? `${a.name} (${a.currency})` : a.name }))}
               />
             </div>
+            {account.foreign && (
+              <div>
+                <label htmlFor={`rate-${type}`} className="block text-sm font-medium text-app mb-2">Exchange rate: 1 {account.currency} in {getMainCurrency()} *</label>
+                <input id={`rate-${type}`} type="number" step="any" min="0" value={rate} onChange={(e) => setValue('rate', e.target.value)} className={inputClass} />
+                {watch('amount') > 0 && <p className="mt-1.5 text-sm text-app-muted">Counted as {formatCurrency(sumAmounts([watch('amount') * rate]))} in reports and budgets.</p>}
+              </div>
+            )}
             <div>
               <label htmlFor={`merchant-${type}`} className="block text-sm font-medium text-app mb-2">{type === 'income' ? 'Received from' : 'Merchant'}</label>
               <input id={`merchant-${type}`} type="text" {...register('merchant')} className={inputClass} placeholder="Optional" />

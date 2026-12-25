@@ -21,10 +21,11 @@ const MIGRATIONS = [
   (db) => {
     for (const store of ['profiles', 'places', 'receipts']) db.createObjectStore(store, { keyPath: 'id' })
   },
+  (db) => db.createObjectStore('invoices', { keyPath: 'id' }),
 ]
 
 export const VERSION = MIGRATIONS.length
-export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions', 'goals', 'goalEntries', 'people', 'profiles', 'places']
+export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions', 'goals', 'goalEntries', 'people', 'profiles', 'places', 'invoices']
 
 let opening = null
 
@@ -122,6 +123,9 @@ export function transact(stores, mode, action) {
       },
       put: (store, record) => tx.put(store, id === MAIN_PROFILE ? record : { ...record, profileId: id }),
       remove: tx.remove,
+      // The profile's own record. It needs the profiles store.
+      profile: async () => (await tx.get('profiles', id)) ?? { id, name: 'Personal', kind: 'personal' },
+      saveProfile: (record) => tx.put('profiles', record),
       clear: async (store) => {
         for (const record of await getAll(store)) await tx.remove(store, record.id)
       },

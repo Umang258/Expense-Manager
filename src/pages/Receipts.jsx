@@ -26,7 +26,7 @@ export default function Receipts() {
   const remove = async () => {
     if (!window.confirm('Delete this photo? The transaction is kept.')) return
     try {
-      await api.transactions.update(viewing.id, { ...viewing, receiptId: null })
+      await api.transactions.removeReceipt(viewing.id)
       setViewing(null)
       refetch()
     } catch (err) {

@@ -133,7 +133,10 @@ try {
     }
     await open()
     await go('Dashboard')
-    const screen = await home(/₹500/, 'the widget to show the expenses')
+    await home(/₹500/, 'the widget to show the expenses')
+    await open()
+    await add('10 snack')
+    const screen = await home(/₹510/, 'the widget to show the new entry')
     ok(/1 day in a row/.test(screen), 'widgets show spending and the streak')
     picture('10-widgets')
     await tap(/^Add an entry$/)

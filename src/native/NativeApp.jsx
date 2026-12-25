@@ -18,26 +18,24 @@ export default function NativeApp() {
         else App.minimizeApp()
       }),
       onReminderTap((to) => navigate(to)),
+      App.addListener('pause', planReminders),
       // From a widget
       App.addListener('appUrlOpen', ({ url }) => url.startsWith('expense-manager://add') && navigate('/', { state: { quickAdd: true } })),
     ]
-    const leaving = () => document.visibilityState === 'hidden' && planReminders()
-    document.addEventListener('visibilitychange', leaving)
     planReminders()
     return () => {
       listeners.forEach((l) => l.then((handle) => handle.remove()))
-      document.removeEventListener('visibilitychange', leaving)
     }
   }, [navigate])
 
   useEffect(() => {
-    const leaving = () => document.visibilityState === 'hidden' && updateWidgets()
-    document.addEventListener('visibilitychange', leaving)
+    // Also when coming back, because the user may just have added a widget
+    const listeners = ['pause', 'resume'].map((name) => App.addListener(name, updateWidgets))
     const stop = [onLockChange(updateWidgets), onPrivacyChange(updateWidgets)]
     updateWidgets()
     return () => {
       stop.forEach((fn) => fn())
-      document.removeEventListener('visibilitychange', leaving)
+      listeners.forEach((l) => l.then((handle) => handle.remove()))
     }
   }, [])
 

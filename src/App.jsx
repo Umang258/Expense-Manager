@@ -16,6 +16,7 @@ const Accounts = lazy(() => import('./pages/Accounts'))
 const Planning = lazy(() => import('./pages/Planning'))
 const Receipts = lazy(() => import('./pages/Receipts'))
 const Invoices = lazy(() => import('./pages/Invoices'))
+const Privacy = lazy(() => import('./pages/Privacy'))
 const Import = lazy(() => import('./pages/Import'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
@@ -49,6 +50,7 @@ function AppRoutes() {
       {user?.local && <Route path="/planning" element={<Planning />} />}
       {user?.local && <Route path="/receipts" element={<Receipts />} />}
       {user?.local && <Route path="/invoices" element={<Invoices />} />}
+      {user?.local && <Route path="/privacy" element={<Privacy />} />}
       {user?.local && <Route path="/import" element={<Import />} />}
       <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

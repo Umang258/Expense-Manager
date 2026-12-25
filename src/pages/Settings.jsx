@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCategories } from '../hooks/useCategories'
 import { useBudgets } from '../hooks/useBudgets'
@@ -10,7 +11,7 @@ import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
 import DataSettings from '../components/DataSettings'
-import SecuritySettings from '../components/SecuritySettings'
+import ReminderPreferences from '../components/ReminderPreferences'
 import PlacesManager from '../components/PlacesManager'
 import ProfileManager from '../components/ProfileManager'
 import ReminderSettings from '../components/ReminderSettings'
@@ -87,9 +88,14 @@ export default function Settings() {
       <div className="space-y-8">
         <h1 className="text-2xl font-semibold text-app">Settings</h1>
 
-        <DataSettings />
-
-        {user?.local && <SecuritySettings />}
+        {user?.local ? (
+          <Link to="/privacy" className="block bg-app-elevated rounded-2xl border border-app shadow-app px-6 py-4 hover:bg-app-muted transition-colors">
+            <span className="block text-base font-semibold text-app">Privacy, Data & Backup</span>
+            <span className="block text-sm text-app-muted mt-0.5">Backups, restoring, importing, and the lock</span>
+          </Link>
+        ) : (
+          <DataSettings />
+        )}
 
         {user?.local && <ProfileManager />}
 
@@ -124,7 +130,9 @@ export default function Settings() {
 
         <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 
-        <AppSettings />
+        <AppSettings local={user?.local} />
+
+        <ReminderPreferences local={user?.local} />
 
         {/* Reminder emails are sent by the server, so they need an online account */}
         {!user?.local && <ReminderSettings email={user?.email} />}

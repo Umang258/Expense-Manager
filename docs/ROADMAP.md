@@ -13,17 +13,17 @@
 
 | Area | Before | Status |
 |---|---|---|
-| Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Phase 2: goals, due soon, saved this month. Missing: customisation |
+| Dashboard | Balance, income, expenses, budgets, upcoming payments, charts | Phase 2: goals, due soon, saved this month. Phase 6: reminders, choose and order the sections |
 | Transactions | Add, edit, delete, quick add | Phase 1: duplicate, account, merchant. Phase 4: location, receipts, saved places |
 | Accounts and transfers | None | Phase 1 |
 | Budgets | Monthly, overall and per category, 2 alert levels | Phase 2: yearly, forecast, levels at 50, 75, 90 and 100% |
-| Goals, credit cards, lending | None | Phase 2. Reminders are shown in the app only. |
+| Goals, credit cards, lending | None | Phase 2. Phase 6: reminders, and notifications while the app is open |
 | Recurring | Weekly, monthly, yearly | Phase 2: daily, every N days to years, pause, skip, transfers |
 | Reports | Monthly, print to PDF, CSV export | Phase 5: yearly, all time, custom dates, by account, payment method and merchant, savings trend |
 | Categories | Custom names | Phase 4: colours, icons, default (device mode) |
 | Search | Text, category, type, date | Phase 1: account, merchant. Phase 4: location. Phase 5: amount range |
 | No sign-up, on-device storage | None | Phase 1 |
-| Backup file | None | Phase 1: encrypted, checked, replace. Missing: merge |
+| Backup file | None | Phase 1: encrypted, checked, replace. Phase 6: merge, optional Google Drive |
 | Receipts, text recognition, profiles | None | Phase 4 |
 | CSV import, account statements, invoices, currencies | None | Phase 5 |
 | Everything else in the brief | None | Phases 3 to 7 |
@@ -35,7 +35,7 @@
 3. **Security (done):** PIN lock with encrypted storage, privacy mode, automatic locking, fingerprint or face unlock where the browser supports it. This comes before receipts, so that images are encrypted from the start.
 4. **Capture (done):** receipts, on-device text recognition, saved places, profiles, category colours and icons.
 5. **Money in and out (done):** CSV import, more reports, PDF statements, invoices, currencies.
-6. **Backup and reminders:** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
+6. **Backup and reminders (done, Drive needs the owner's client ID):** Google Drive, merging backups, in-app reminders, personalisation, Free and Premium settings.
 7. **Android and iPhone apps:** widgets, notifications while closed, background backups, app icons, local network companion.
 8. **The 32-item checklist**, checked against the finished app.
 
@@ -64,6 +64,25 @@
 - The payment of an invoice and its income are saved together. Deleting that income makes the invoice unpaid again.
 - CSV files are read in `src/utils/csv.js`. An import is saved completely or not at all. A row counts as a duplicate if the account already has an entry with the same day, type and amount.
 
+## How merging and Google Drive work
+
+- Merging (`src/local/merge.js`) adds what is missing. If a record is on both sides, the one on the device stays. Accounts, categories, people and places with the same name become one. Entries deleted since the backup come back, because a backup can't know about the deletion.
+- Drive backups are encrypted with a password before they are sent. The key made from it is stored in the browser in a form that can't be read out. The password itself isn't stored.
+- They go to the app's own hidden folder, with the `drive.appdata` permission, which gives no access to other files. Every backup is a new file. It is checked after sending, and then only the newest 10 are kept.
+- Google's sign-in script is loaded only when someone sets up Drive or has it set up and opens the backup screen. The access token is only in memory.
+- Backups include the app's settings. They don't include the Drive connection or the PIN.
+- Reminders are worked out on the device (`src/utils/reminders.js`). Notifications leave out names and amounts unless the user turns them on.
+- `src/utils/plan.js` decides what is free. Everything is free now, and there are no purchases. Limits may only stop adding new things, never opening or exporting old ones.
+
+### Setting up Google Drive (owner, once)
+
+1. Open https://console.cloud.google.com and create a project.
+2. Under "APIs & Services", open "Library" and enable the **Google Drive API**.
+3. Set up the OAuth consent screen: user type External, then the app's name and your email. Add the scope `https://www.googleapis.com/auth/drive.appdata`.
+4. Under "Credentials", create an OAuth client ID of type **Web application**. As authorised JavaScript origins, add `https://expense-manager-uj.vercel.app`, and `http://localhost:5173` for development.
+5. In Vercel, under Settings, Environment Variables, add `VITE_GOOGLE_CLIENT_ID` with the client ID. Then deploy again. The client ID isn't secret. The client secret isn't needed, so don't add it anywhere.
+6. While the consent screen is in testing, only the test users listed there can connect. Publish it to let everyone use it.
+
 ## What a website can't do
 
 | Feature | Why | Needs |
@@ -71,7 +90,8 @@
 | Home screen widgets, changing the app icon | Not available to websites | Phase 7 |
 | Notifications and scheduled backups while closed | A website only runs while open. Push messages would need our server to know the schedule. | Phase 7 |
 | Local network companion | A browser can't accept connections from other devices | Phase 7 |
-| Google Drive | Google requires a registered app | A Google Cloud client ID from the owner |
+| Google Drive | Google requires a registered app | A Google Cloud client ID from the owner, see above |
+| Drive backups without a tap | Google gives websites permission for about an hour at a time | Phase 7 |
 | iPhone app | Apple's rules | A Mac, or a cloud build service, and a paid Apple developer account |
 | Premium payments | Needs a real payment provider | A decision by the owner. Until then there are only settings, no purchases. |
 

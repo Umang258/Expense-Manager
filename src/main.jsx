@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.jsx'
 import { initInstall } from './utils/install'
 import { initPrivacy } from './utils/privacy'
+import { getStartPage } from './utils/preferences'
 import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
 import { isLocal } from './services/mode'
@@ -39,6 +40,9 @@ if (isLocal()) {
 // Amounts would be read wrongly with the old currency
 window.addEventListener('storage', (e) => e.key === 'currencyChanged' && isLocal() && window.location.reload())
 onLockChangedElsewhere(() => isLocal() && window.location.reload())
+
+// Opens on the page chosen in Settings
+if (window.location.pathname === '/' && (isLocal() || localStorage.getItem('token'))) window.history.replaceState(null, '', getStartPage())
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

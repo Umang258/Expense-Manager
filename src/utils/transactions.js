@@ -29,7 +29,7 @@ export function filterTransactions(transactions, { type = 'all', categoryId = ''
     if (accountId && t.accountId !== accountId) return false
     const day = dateKey(t)
     if ((from && day < from) || (to && day > to)) return false
-    const text = [t.categoryName, t.merchant, t.accountName, t.note, t.paymentMethod, t.amount].join(' ').toLowerCase()
+    const text = [t.categoryName, t.merchant, t.location, t.accountName, t.note, t.paymentMethod, t.amount].join(' ').toLowerCase()
     return words.every((word) => text.includes(word))
   })
 }
@@ -52,9 +52,9 @@ export function toCsv(transactions) {
     Number(t.amount),
     t.paymentMethod,
     t.note,
-    ...(local ? [t.accountName, t.merchant] : []),
+    ...(local ? [t.accountName, t.merchant, t.location] : []),
   ])
-  return [['Date', 'Type', 'Category', 'Amount', 'Payment Method', 'Note', ...(local ? ['Account', 'Merchant'] : [])], ...rows]
+  return [['Date', 'Type', 'Category', 'Amount', 'Payment Method', 'Note', ...(local ? ['Account', 'Merchant', 'Location'] : [])], ...rows]
     .map((row) => row.map(csvCell).join(','))
     .join('\r\n')
 }

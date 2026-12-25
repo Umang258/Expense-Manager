@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
+import CategoryIcon from './CategoryIcon'
 import Dropdown from './Dropdown'
 import { formatCurrency, formatDate } from '../utils/helpers'
 import { sumAmounts } from '../utils/money'
@@ -23,6 +24,7 @@ export default function TransactionList({ transactions, categories, accounts = [
   const setFilter = (name) => change((value) => setFilters((f) => ({ ...f, [name]: value })))
   const setDate = (name) => change((value) => setCustom((c) => ({ ...c, [name]: value })))
 
+  const styles = new Map(categories.filter((c) => c.icon || c.color).map((c) => [c.id, c]))
   const range = getDateRange(preset, custom)
   const wrongOrder = range.from && range.to && range.from > range.to
   const matches = filterTransactions(transactions, { ...filters, ...range })
@@ -120,9 +122,10 @@ export default function TransactionList({ transactions, categories, accounts = [
         <ul className="divide-y divide-app-light">
           {matches.slice(0, visible).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-2 sm:gap-4 py-3.5">
+              {styles.has(t.categoryId) && <CategoryIcon category={styles.get(t.categoryId)} />}
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-app truncate">{t.categoryName || 'Uncategorized'}</p>
-                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.merchant, accounts.length > 1 && t.accountName, t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
+                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.receiptId && '📎', t.merchant, t.location, accounts.length > 1 && t.accountName, t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
                 {t.waiting && (
                   <p className="text-xs font-medium mt-0.5" style={{ color: `hsl(var(--color-${t.error ? 'error' : 'warning'}))` }}>
                     {t.error ? `Not saved: ${t.error}` : 'Waiting to be sent'}

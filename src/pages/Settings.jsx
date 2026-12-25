@@ -9,6 +9,8 @@ import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
 import DataSettings from '../components/DataSettings'
 import SecuritySettings from '../components/SecuritySettings'
+import PlacesManager from '../components/PlacesManager'
+import ProfileManager from '../components/ProfileManager'
 import ReminderSettings from '../components/ReminderSettings'
 import RecurringManager from '../components/RecurringManager'
 import CategoryManager from '../components/CategoryManager'
@@ -86,6 +88,8 @@ export default function Settings() {
         <DataSettings />
 
         {user?.local && <SecuritySettings />}
+
+        {user?.local && <ProfileManager />}
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">
@@ -187,6 +191,8 @@ export default function Settings() {
             </form>
           </div>
         </section>
+
+        {user?.local && <PlacesManager categories={expenseCategories} />}
 
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { localApi as api, setUp } from '../src/local/api.js'
 import { check, createBackup, fromOnlineAccount, openBackup, readAll, replaceAll } from '../src/local/backup.js'
-import { newId, STORES, transact } from '../src/local/db.js'
+import { newId, STORES, transactAll } from '../src/local/db.js'
 import { sumAmounts, toMinor } from '../src/utils/money.js'
 
 const today = new Date().toISOString().slice(0, 10)
@@ -18,7 +18,7 @@ const addBank = async () => {
 }
 
 beforeEach(async () => {
-  await transact(STORES, 'readwrite', (db) => Promise.all(STORES.map((s) => db.clear(s))))
+  await transactAll(STORES, 'readwrite', (db) => Promise.all(STORES.map((s) => db.clear(s))))
   await setUp()
   const categories = await api.categories.list()
   food = categories.find((c) => c.name === 'Food & Dining')

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api } from '../services/api'
+import { getProfile, MAIN_PROFILE, setProfile } from '../local/db'
 import { setUp } from '../local/api'
 import { getLockState, lockNow, refreshLock } from '../local/lock'
 import { isLocal, setLocal } from '../services/mode'
@@ -8,11 +9,15 @@ import { startOutbox } from '../services/outbox'
 
 const AuthContext = createContext(null)
 
-// Stands in for the user when the app is used without an account
-const DEVICE_USER = { id: 'local', local: true, name: 'This device' }
+// Stands in for the user when the app is used without an account. Each profile has its own
+// id, so that every screen loads again when the profile changes.
+function deviceUser() {
+  const profile = getProfile()
+  return { id: profile === MAIN_PROFILE ? 'local' : `local:${profile}`, local: true, name: 'This device', profile }
+}
 
 function loadSavedUser() {
-  if (isLocal()) return DEVICE_USER
+  if (isLocal()) return deviceUser()
   const saved = localStorage.getItem('user')
   if (!localStorage.getItem('token') || !saved) return null
   try {
@@ -45,12 +50,26 @@ export function AuthProvider({ children }) {
 
   // Keeps records on this device from now on, without an account
   const startOnDevice = async () => {
+    setProfile(localStorage.getItem('profile'))
     await refreshLock()
     if (!getLockState().locked) await setUp()
     navigator.storage?.persist?.().catch(() => {}) // ask the browser not to clear it
     logout()
     setLocal(true)
-    setUser(DEVICE_USER)
+    setUser(deviceUser())
+  }
+
+  const switchProfile = async (id) => {
+    const previous = getProfile()
+    setProfile(id)
+    try {
+      await setUp() // a new profile gets its first account and categories
+    } catch (err) {
+      setProfile(previous)
+      throw err
+    }
+    localStorage.setItem('profile', id)
+    setUser(deviceUser())
   }
 
   // Records kept on this device are not deleted by this
@@ -73,7 +92,7 @@ export function AuthProvider({ children }) {
     startOutbox(user?.id)
   }, [user?.id])
 
-  const value = { user, signup, login, logout, startOnDevice }
+  const value = { user, signup, login, logout, startOnDevice, switchProfile }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

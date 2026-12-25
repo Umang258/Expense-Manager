@@ -8,6 +8,7 @@ import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
 import { isLocal } from './services/mode'
 import { setUp } from './local/api'
+import { setProfile } from './local/db'
 import { getLockState, onLockChangedElsewhere, refreshLock } from './local/lock'
 
 initTheme()
@@ -27,6 +28,7 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // Without an account, the database must be there before the first screen opens
 if (isLocal()) {
+  setProfile(localStorage.getItem('profile'))
   try {
     await refreshLock()
     if (!getLockState().locked) await setUp()

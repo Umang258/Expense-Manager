@@ -18,10 +18,13 @@ const MIGRATIONS = [
     for (const store of ['goals', 'goalEntries', 'people']) db.createObjectStore(store, { keyPath: 'id' })
   },
   (db) => db.createObjectStore('vault', { keyPath: 'id' }), // see below
+  (db) => {
+    for (const store of ['profiles', 'places', 'receipts']) db.createObjectStore(store, { keyPath: 'id' })
+  },
 ]
 
 export const VERSION = MIGRATIONS.length
-export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions', 'goals', 'goalEntries', 'people']
+export const STORES = ['accounts', 'categories', 'recurring', 'budgets', 'transactions', 'goals', 'goalEntries', 'people', 'profiles', 'places']
 
 let opening = null
 
@@ -95,9 +98,40 @@ function takeTurn(mode, action) {
   return turn
 }
 
-// Runs an action on the records as one step. If any part fails, none of it is saved.
-// The action may only wait for the database calls it is given.
+// ---- Profiles ----
+// Every record belongs to one profile. Records from before profiles existed have no
+// profileId and belong to the main one.
+
+export const MAIN_PROFILE = 'main'
+let profile = MAIN_PROFILE
+export const setProfile = (id) => (profile = id || MAIN_PROFILE)
+export const getProfile = () => profile
+export const profileOf = (record) => record.profileId ?? MAIN_PROFILE
+
+// Runs an action that can only see and change the records of the current profile
 export function transact(stores, mode, action) {
+  const id = profile
+  const own = (record) => profileOf(record) === id
+  return transactAll(stores, mode, (tx) => {
+    const getAll = async (store) => (await tx.getAll(store)).filter(own)
+    return action({
+      getAll,
+      get: async (store, key) => {
+        const record = await tx.get(store, key)
+        return record && own(record) ? record : undefined
+      },
+      put: (store, record) => tx.put(store, id === MAIN_PROFILE ? record : { ...record, profileId: id }),
+      remove: tx.remove,
+      clear: async (store) => {
+        for (const record of await getAll(store)) await tx.remove(store, record.id)
+      },
+    })
+  })
+}
+
+// Runs an action on the records of all profiles as one step. If any part fails, none of
+// it is saved. The action may only wait for the database calls it is given.
+export function transactAll(stores, mode, action) {
   return takeTurn(mode, async () => {
     const db = await open()
     return (await readVault(db, 'lock')) ? inVault(db, stores, mode, action) : inTransaction(db, stores, mode, action)
@@ -142,6 +176,12 @@ async function decryptBlock(vaultKey, block) {
   return JSON.parse(new TextDecoder().decode(json))
 }
 
+// A kind of record added by an app update has no block yet
+async function readBlock(db, vaultKey, name) {
+  const block = await readVault(db, name)
+  return block ? decryptBlock(vaultKey, block) : []
+}
+
 // Must run inside takeTurn, so that nothing changes between reading and saving
 async function inVault(db, stores, mode, action) {
   if (!key) throw new LockedError()
@@ -151,7 +191,7 @@ async function inVault(db, stores, mode, action) {
   const current = cache
   for (const name of stores) {
     if (current.stores.has(name)) continue
-    const records = await decryptBlock(vaultKey, await readVault(db, name))
+    const records = await readBlock(db, vaultKey, name)
     current.stores.set(name, new Map(records.map((r) => [r.id, r])))
   }
 
@@ -214,7 +254,7 @@ export const emptyVault = () =>
     if (!key) throw new LockedError()
     const db = await open()
     const all = []
-    for (const name of STORES) all.push([name, await decryptBlock(key, await readVault(db, name))])
+    for (const name of STORES) all.push([name, await readBlock(db, key, name)])
     await inTransaction(db, ['vault', ...STORES], 'readwrite', async (tx) => {
       for (const [name, records] of all) for (const record of records) await tx.put(name, record)
       await tx.clear('vault')
@@ -225,11 +265,71 @@ export const emptyVault = () =>
 // Works without the PIN, for someone who has forgotten it
 export const eraseEverything = () =>
   takeTurn('readwrite', async () => {
-    await inTransaction(await open(), ['vault', ...STORES], 'readwrite', async (tx) => {
-      for (const name of ['vault', ...STORES]) await tx.clear(name)
+    const stores = ['vault', 'receipts', ...STORES]
+    await inTransaction(await open(), stores, 'readwrite', async (tx) => {
+      for (const name of stores) await tx.clear(name)
     })
     setVaultKey(null)
   })
+
+// ---- Receipt photos ----
+// Kept one by one instead of in the vault's blocks, because they are large. While a PIN is
+// set each photo is encrypted with the same key, and has an iv.
+
+const receiptCipher = (id, iv) => cipher(iv, `receipt:${id}`)
+
+async function sealReceipt(receipt) {
+  if (!key) throw new LockedError()
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  return { ...receipt, iv, data: await crypto.subtle.encrypt(receiptCipher(receipt.id, iv), key, receipt.data) }
+}
+
+async function openReceipt({ iv, ...receipt }) {
+  if (!iv) return receipt
+  if (!key) throw new LockedError()
+  return { ...receipt, data: await crypto.subtle.decrypt(receiptCipher(receipt.id, iv), key, receipt.data) }
+}
+
+const readReceipt = (db, id) => inTransaction(db, ['receipts'], 'readonly', (tx) => tx.get('receipts', id))
+const saveReceipt = (db, receipt) => inTransaction(db, ['receipts'], 'readwrite', (tx) => tx.put('receipts', receipt))
+
+// receipt: { id, type, data } where data is an ArrayBuffer
+export const putReceipt = (receipt) =>
+  takeTurn('readwrite', async () => {
+    const db = await open()
+    await saveReceipt(db, (await readVault(db, 'lock')) ? await sealReceipt(receipt) : receipt)
+  })
+
+export const getReceipt = (id) =>
+  takeTurn('readonly', async () => {
+    const receipt = await readReceipt(await open(), id)
+    return receipt && openReceipt(receipt)
+  })
+
+export const receiptIds = async () => {
+  const db = await open()
+  return done(db.transaction('receipts').objectStore('receipts').getAllKeys())
+}
+
+export const removeReceipts = async (ids) => {
+  if (ids.length === 0) return
+  await inTransaction(await open(), ['receipts'], 'readwrite', async (tx) => {
+    for (const id of ids) await tx.remove('receipts', id)
+  })
+}
+
+// Encrypts or decrypts every photo, one at a time to save memory. Can be repeated if the
+// app was closed part way through.
+export async function convertReceipts(encrypt) {
+  for (const id of await receiptIds()) {
+    await takeTurn('readwrite', async () => {
+      const db = await open()
+      const receipt = await readReceipt(db, id)
+      if (!receipt || Boolean(receipt.iv) === encrypt) return
+      await saveReceipt(db, await (encrypt ? sealReceipt : openReceipt)(receipt))
+    })
+  }
+}
 
 let last = 0
 

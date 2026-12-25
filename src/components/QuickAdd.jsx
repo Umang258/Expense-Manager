@@ -12,7 +12,9 @@ export default function QuickAdd({ transactions, categories, onAdded }) {
   const [message, setMessage] = useState(null)
 
   const parsed = parseQuickAdd(text)
-  const category = categories.find((c) => c.id === chosenId) ?? guessCategory(parsed, transactions, categories)
+  const category = categories.find((c) => c.id === chosenId) 
+    ?? guessCategory(parsed, transactions, categories)
+    ?? categories.find((c) => c.isDefault && c.type === (parsed.plus ? 'income' : 'expense'))
   const ready = parsed.amount !== null && category
 
   const handleSubmit = async (e) => {

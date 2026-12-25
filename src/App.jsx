@@ -14,6 +14,7 @@ import ResetPassword from './pages/ResetPassword'
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Accounts = lazy(() => import('./pages/Accounts'))
 const Planning = lazy(() => import('./pages/Planning'))
+const Receipts = lazy(() => import('./pages/Receipts'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 
@@ -36,7 +37,7 @@ function AppRoutes() {
   if (locked) return <LockScreen />
 
   return (
-    <Routes>
+    <Routes key={user?.id}>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/signup" element={user ? <Navigate to="/" replace /> : <Signup />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -44,6 +45,7 @@ function AppRoutes() {
       <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       {user?.local && <Route path="/accounts" element={<Accounts />} />}
       {user?.local && <Route path="/planning" element={<Planning />} />}
+      {user?.local && <Route path="/receipts" element={<Receipts />} />}
       <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />

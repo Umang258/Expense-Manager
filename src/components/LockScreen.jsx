@@ -2,8 +2,10 @@ import { useState } from 'react'
 import AuthCard from './AuthCard'
 import { useAuth } from '../context/AuthContext'
 import { useLock } from '../hooks/useLock'
+import { MAIN_PROFILE, setProfile } from '../local/db'
 import { setUp } from '../local/api'
 import { eraseRecords, unlock, unlockWithPasskey } from '../local/lock'
+import { restart } from '../services/restart'
 import { fieldClass } from '../utils/constants'
 
 export default function LockScreen() {
@@ -30,9 +32,9 @@ export default function LockScreen() {
   const erase = () =>
     run(async () => {
       await eraseRecords()
+      setProfile(MAIN_PROFILE)
       await setUp()
-      localStorage.removeItem('recurringRun:local')
-      window.location.assign('/')
+      restart()
     })
 
   const linkClass = 'text-sm font-medium text-app-muted hover:text-app hover:underline'

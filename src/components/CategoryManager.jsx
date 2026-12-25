@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import CategoryIcon from './CategoryIcon'
+import CategoryModal from './CategoryModal'
 import { api } from '../services/api'
+import { isLocal } from '../services/mode'
 
 const iconButton = 'p-2.5 rounded-xl text-app-muted hover:text-app hover:bg-app-muted transition-colors disabled:opacity-50'
 const inputClass =
@@ -10,6 +13,7 @@ const primaryStyle = { backgroundColor: 'hsl(var(--color-primary))' }
 export default function CategoryManager({ type, categories, onChanged }) {
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState(null) // { id, name }
+  const [styling, setStyling] = useState(null) // icons and colours, only on this device
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -73,8 +77,9 @@ export default function CategoryManager({ type, categories, onChanged }) {
               </form>
             ) : (
               <>
-                <span className="flex-1 truncate font-medium text-app">{c.name}</span>
-                <button type="button" disabled={busy} onClick={() => { setError(''); setEditing({ id: c.id, name: c.name }) }} className={iconButton} aria-label={`Rename ${c.name}`} title="Rename">
+                {isLocal() && <span className="mr-3"><CategoryIcon category={c} /></span>}
+                <span className="flex-1 truncate font-medium text-app">{c.name}{c.isDefault && <span className="text-sm font-normal text-app-muted"> · default</span>}</span>
+                <button type="button" disabled={busy} onClick={() => { setError(''); if (isLocal()) setStyling(c); else setEditing({ id: c.id, name: c.name }) }} className={iconButton} aria-label={`${isLocal() ? 'Edit' : 'Rename'} ${c.name}`} title={isLocal() ? 'Edit' : 'Rename'}>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                 </button>
                 <button type="button" disabled={busy} onClick={() => handleDelete(c)} className={iconButton} aria-label={`Delete ${c.name}`} title="Delete">
@@ -99,6 +104,7 @@ export default function CategoryManager({ type, categories, onChanged }) {
           Add
         </button>
       </form>
+      {styling && <CategoryModal category={styling} onClose={() => setStyling(null)} onSaved={onChanged} />}
     </div>
   )
 }

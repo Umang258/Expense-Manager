@@ -16,18 +16,22 @@ import QuickAdd from '../components/QuickAdd'
 import SafeToSpend from '../components/SafeToSpend'
 import Insights from '../components/Insights'
 import UpcomingPayments from '../components/UpcomingPayments'
+import Dropdown from '../components/Dropdown'
+import { useList } from '../hooks/useList'
 import { useRecurring } from '../hooks/useRecurring'
 import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
 import { budgetLevel, getForecast } from '../utils/budgets'
 import { sumAmounts } from '../utils/money'
+import { colorsByName } from '../utils/categoryStyle'
 import { tooltipProps } from '../utils/chart'
 import { deleteTransaction } from '../services/outbox'
 import LoadError from '../components/LoadError'
 
 export default function Dashboard() {
-  const { user } = useAuth()
+  const { user, switchProfile } = useAuth()
+  const [profiles] = useList('profiles')
   const now = new Date()
   const { transactions, loading, error, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
@@ -72,8 +76,19 @@ export default function Dashboard() {
     <Layout>
       <div className="space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-app">Dashboard</h1>
-          <div className="flex gap-2">
+          <div className="flex items-center justify-between gap-4">
+            <h1 className="text-2xl font-semibold text-app">Dashboard</h1>
+            {profiles.length > 1 && (
+              <Dropdown
+                value={user.profile}
+                onChange={(id) => id && id !== user.profile && switchProfile(id).catch((err) => alert(err.message))}
+                options={profiles.map((p) => ({ value: p.id, label: p.name }))}
+                className="w-40"
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {user?.local && <Link to="/receipts" className="px-4 py-2.5 rounded-xl font-medium border border-app text-app hover:bg-app-muted transition-colors">Receipts</Link>}
             <button
               onClick={() => setModalType('income')}
               className="px-4 py-2.5 rounded-xl font-medium text-white shadow-app transition-opacity hover:opacity-95"
@@ -166,7 +181,7 @@ export default function Dashboard() {
                   <h2 className="text-base font-semibold text-app">Spending This Month</h2>
                   <Link to="/reports" className="text-sm font-medium text-app-primary hover:underline">See report</Link>
                 </div>
-                <CategoryBreakdown report={thisMonth} limit={5} />
+                <CategoryBreakdown report={thisMonth} limit={5} colors={colorsByName(categories.filter((c) => c.type === 'expense'))} />
               </section>
             )}
 

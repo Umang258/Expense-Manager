@@ -1,0 +1,17 @@
+export const DEFAULT_CATEGORIES = [
+  { name: 'Grocery', type: 'expense' },
+  { name: 'Transport', type: 'expense' },
+  { name: 'Food & Dining', type: 'expense' },
+  { name: 'Shopping', type: 'expense' },
+  { name: 'Utilities', type: 'expense' },
+  { name: 'Healthcare', type: 'expense' },
+  { name: 'Entertainment', type: 'expense' },
+  { name: 'Rent', type: 'expense' },
+  { name: 'Other', type: 'expense' },
+  { name: 'Salary', type: 'income' },
+  { name: 'Freelance', type: 'income' },
+  { name: 'Shop Sales', type: 'income' },
+  { name: 'Investment', type: 'income' },
+  { name: 'Gift', type: 'income' },
+  { name: 'Other', type: 'income' },
+]

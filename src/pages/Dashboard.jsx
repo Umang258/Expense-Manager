@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useTransactions } from '../hooks/useTransactions'
 import { useCategories } from '../hooks/useCategories'
+import { useAccounts } from '../hooks/useAccounts'
 import { useBudgets } from '../hooks/useBudgets'
 import { formatCurrency, getMonthlyReport } from '../utils/helpers'
 import Layout from '../components/Layout'
@@ -16,6 +17,7 @@ import { useRecurring } from '../hooks/useRecurring'
 import TransactionList from '../components/TransactionList'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { subMonths, format } from 'date-fns'
+import { sumAmounts } from '../utils/money'
 import { tooltipProps } from '../utils/chart'
 import { deleteTransaction } from '../services/outbox'
 import LoadError from '../components/LoadError'
@@ -26,12 +28,21 @@ export default function Dashboard() {
   const { transactions, loading, error, refetch } = useTransactions(user?.id)
   const { categories } = useCategories()
   const { budgets, alerts, ready: budgetsReady, refetch: refetchBudgets } = useBudgets(user?.id, now.getFullYear(), now.getMonth() + 1)
+  const { accounts, refetch: refetchAccounts } = useAccounts()
   const { recurring, ready: recurringReady } = useRecurring(user?.id)
   const [modalType, setModalType] = useState(null)
   const [editingTransaction, setEditingTransaction] = useState(null)
 
   const thisMonth = getMonthlyReport(transactions, now.getFullYear(), now.getMonth() + 1)
-  const balance = transactions.reduce((sum, t) => sum + (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), 0)
+  // Accounts also count opening balances and corrections. Online accounts don't have them.
+  const balance = sumAmounts(
+    user?.local ? accounts.map((a) => a.balance) : transactions.map((t) => (t.type === 'income' ? t.amount : -t.amount))
+  )
+  const refresh = () => {
+    refetch()
+    refetchBudgets()
+    refetchAccounts()
+  }
   const last6Months = Array.from({ length: 6 }, (_, i) => {
     const d = subMonths(now, 5 - i)
     const r = getMonthlyReport(transactions, d.getFullYear(), d.getMonth() + 1)
@@ -42,8 +53,7 @@ export default function Dashboard() {
     if (window.confirm('Delete this transaction?')) {
       try {
         await deleteTransaction(transaction)
-        refetch()
-        refetchBudgets()
+        refresh()
       } catch (err) {
         alert('Error deleting transaction: ' + err.message)
       }
@@ -84,7 +94,7 @@ export default function Dashboard() {
           <LoadError error={error} onRetry={refetch} />
         ) : (
           <>
-            <QuickAdd transactions={transactions} categories={categories} onAdded={() => { refetch(); refetchBudgets() }} />
+            <QuickAdd transactions={transactions} categories={categories} onAdded={refresh} />
             {budgetsReady && recurringReady && (
               <SafeToSpend budgets={budgets} transactions={transactions} recurring={recurring} />
             )}
@@ -197,6 +207,7 @@ export default function Dashboard() {
             <TransactionList
               transactions={transactions}
               categories={categories}
+              accounts={accounts}
               onEdit={(t) => { setEditingTransaction(t); setModalType(null) }}
               onDelete={handleDelete}
             />
@@ -204,9 +215,9 @@ export default function Dashboard() {
         )}
       </div>
 
-      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} type="income" onSuccess={() => { refetch(); refetchBudgets() }} />
-      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} type="expense" onSuccess={() => { refetch(); refetchBudgets() }} />
-      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refetch(); refetchBudgets() }} />
+      <TransactionModal isOpen={modalType === 'income'} onClose={() => setModalType(null)} type="income" onSuccess={refresh} />
+      <TransactionModal isOpen={modalType === 'expense'} onClose={() => setModalType(null)} type="expense" onSuccess={refresh} />
+      <TransactionModal isOpen={!!editingTransaction} onClose={() => setEditingTransaction(null)} type={editingTransaction?.type || 'expense'} transaction={editingTransaction} onSuccess={() => { setEditingTransaction(null); refresh() }} />
     </Layout>
   )
 }

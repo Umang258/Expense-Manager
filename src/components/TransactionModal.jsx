@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { createTransaction, updateTransaction } from '../services/outbox'
 import Modal from './Modal'
 import Dropdown from './Dropdown'
+import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { format } from 'date-fns'
 import { PAYMENT_METHODS } from '../utils/constants'
@@ -15,7 +16,11 @@ function toDateStr(val) {
 }
 
 export default function TransactionModal({ isOpen, onClose, type = 'expense', transaction, onSuccess }) {
-  const isEdit = !!transaction
+  const [duplicating, setDuplicating] = useState(false)
+  const isEdit = !!transaction && !duplicating
+  const { accounts } = useAccounts()
+  // A closed account can only stay on a transaction that already uses it
+  const accountOptions = accounts.filter((a) => !a.closed || (isEdit && a.id === transaction.accountId))
   const { categories: available, loading } = useCategories(type)
   // Keep showing the transaction's category if it has since been deleted
   const categories =
@@ -39,6 +44,8 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       note: '',
       date: format(new Date(), 'yyyy-MM-dd'),
       paymentMethod: '',
+      accountId: '',
+      merchant: '',
     },
   })
 
@@ -52,6 +59,8 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         note: transaction.note || '',
         date: toDateStr(transaction.date),
         paymentMethod: transaction.paymentMethod || '',
+        accountId: transaction.accountId || '',
+        merchant: transaction.merchant || '',
       })
     } else if (isOpen && !transaction) {
       reset({
@@ -62,6 +71,8 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         note: '',
         date: format(new Date(), 'yyyy-MM-dd'),
         paymentMethod: '',
+        accountId: '',
+        merchant: '',
       })
     }
   }, [isOpen, transaction, type, reset])
@@ -69,6 +80,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
   const onSubmit = async (data) => {
     const amount = parseFloat(data.amount)
     if (isNaN(amount) || amount <= 0) return
+    const accountId = accountOptions.some((a) => a.id === data.accountId) ? data.accountId : accountOptions[0]?.id
     const payload = {
       type: data.type,
       amount,
@@ -78,6 +90,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       date: data.date,
     }
     if (data.paymentMethod) payload.paymentMethod = data.paymentMethod
+    if (accountId) Object.assign(payload, { accountId, merchant: data.merchant.trim() })
     try {
       if (isEdit) {
         await updateTransaction(transaction, payload)
@@ -89,12 +102,19 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
       return
     }
     reset()
+    setDuplicating(false)
     onSuccess?.()
     onClose()
   }
 
+  const startDuplicate = () => {
+    setDuplicating(true)
+    setValue('date', format(new Date(), 'yyyy-MM-dd'))
+  }
+
   const handleClose = () => {
     reset()
+    setDuplicating(false)
     onClose()
   }
 
@@ -103,7 +123,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
   const btnSecondary = "flex-1 py-2.5 rounded-xl font-medium border border-app text-app-muted hover:bg-app-muted transition-colors"
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title={`${isEdit ? 'Edit' : 'Add'} ${type === 'income' ? 'Income' : 'Expense'}`}>
+    <Modal isOpen={isOpen} onClose={handleClose} title={`${isEdit ? 'Edit' : duplicating ? 'Duplicate' : 'Add'} ${type === 'income' ? 'Income' : 'Expense'}`}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-app mb-2">Amount *</label>
@@ -133,6 +153,22 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
           <input type="hidden" {...register('categoryId', { required: 'Category is required' })} />
           {errors.categoryId && <p className="mt-1.5 text-sm" style={{ color: 'hsl(var(--color-error))' }}>{errors.categoryId.message}</p>}
         </div>
+        {accountOptions.length > 0 && (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-app mb-2">Account *</label>
+              <Dropdown
+                value={accountOptions.some((a) => a.id === watch('accountId')) ? watch('accountId') : accountOptions[0].id}
+                onChange={(id) => setValue('accountId', id)}
+                options={accountOptions.map((a) => ({ value: a.id, label: a.name }))}
+              />
+            </div>
+            <div>
+              <label htmlFor={`merchant-${type}`} className="block text-sm font-medium text-app mb-2">{type === 'income' ? 'Received from' : 'Merchant'}</label>
+              <input id={`merchant-${type}`} type="text" {...register('merchant')} className={inputClass} placeholder="Optional" />
+            </div>
+          </>
+        )}
         <div>
           <label className="block text-sm font-medium text-app mb-2">Date *</label>
           <input type="date" {...register('date', { required: true })} className={inputClass} />
@@ -155,6 +191,7 @@ export default function TransactionModal({ isOpen, onClose, type = 'expense', tr
         {errors.root && <p className="text-sm" role="alert" style={{ color: 'hsl(var(--color-error))' }}>{errors.root.message}</p>}
         <div className="flex gap-3 pt-2">
           <button type="button" onClick={handleClose} className={btnSecondary}>Cancel</button>
+          {isEdit && <button type="button" onClick={startDuplicate} className={btnSecondary}>Duplicate</button>}
           <button type="submit" disabled={isSubmitting} className={btnPrimary} style={{ backgroundColor: 'hsl(var(--color-primary))' }}>
             {isSubmitting ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save' : 'Add')}
           </button>

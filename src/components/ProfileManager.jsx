@@ -3,6 +3,8 @@ import Dropdown from './Dropdown'
 import FormModal, { Field } from './FormModal'
 import { useAuth } from '../context/AuthContext'
 import { useList } from '../hooks/useList'
+import { canAdd } from '../utils/plan'
+import PremiumNote from './PremiumNote'
 import { api } from '../services/api'
 import { fieldClass } from '../utils/constants'
 
@@ -57,7 +59,7 @@ export default function ProfileManager() {
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => setModal({})} className="px-4 py-2.5 rounded-xl text-white font-medium bg-app-primary">Add profile</button>
+        {canAdd('profiles') ? <button type="button" onClick={() => setModal({})} className="px-4 py-2.5 rounded-xl text-white font-medium bg-app-primary">Add profile</button> : <PremiumNote />}
       </div>
       {modal && <ProfileModal profile={modal.profile} onClose={() => setModal(null)} onSaved={refetch} />}
     </section>

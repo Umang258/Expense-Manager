@@ -18,7 +18,10 @@ A responsive web application to manage daily expenses and income, compare income
 - One tap to hide all amounts and receipt photos
 - Receipt photos, with the amount, date and shop read on the device for you to check (device mode)
 - Separate profiles, saved places, and category icons and colours (device mode)
-- Backup files, with optional password encryption (device mode)
+- Backup files, with optional password encryption, that can replace or be added to what is on the device (device mode)
+- Optional encrypted backup to Google Drive, once it is [set up](docs/ROADMAP.md) (device mode)
+- Reminders for bills, budgets, goals, backups and weekly summaries, with optional notifications
+- Choice of colour, start page and dashboard sections
 - Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
 - Safe to spend today, worked out from the total monthly budget
 - Dashboard with balance, charts, recent transactions

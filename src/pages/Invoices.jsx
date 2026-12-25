@@ -6,6 +6,8 @@ import { InvoiceModal, PaidModal, PrintInvoice } from '../components/InvoiceForm
 import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { useList } from '../hooks/useList'
+import { canAdd } from '../utils/plan'
+import PremiumNote from '../components/PremiumNote'
 import { api } from '../services/api'
 import { formatCurrency, formatDate } from '../utils/helpers'
 import { invoiceStatus, invoiceTotals, nextInvoiceNumber } from '../utils/invoices'
@@ -54,7 +56,7 @@ export default function Invoices() {
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold text-app">Invoices</h1>
-          <button type="button" onClick={() => setModal({ kind: 'edit' })} className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-app-primary">+ New Invoice</button>
+          {canAdd('invoices') ? <button type="button" onClick={() => setModal({ kind: 'edit' })} className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-app-primary">+ New Invoice</button> : <PremiumNote />}
         </div>
         {business && !business.name && <p className="text-sm text-app-muted">Add your name, address and payment details in <Link to="/settings" className="text-app-primary hover:underline">Settings</Link>, so they appear on your invoices.</p>}
         <section className="rounded-2xl p-6 shadow-app border border-app-light bg-app-elevated">

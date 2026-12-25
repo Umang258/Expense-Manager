@@ -1,6 +1,8 @@
 import { isDay, occurrence } from '../../server/utils/recurrence.js'
 import { DEFAULT_CURRENCY, isCurrency } from '../utils/currencies.js'
 import { toMinor } from '../utils/money.js'
+import { readPreferences, restorePreferences } from '../utils/preferences.js'
+import { mergeRecords } from './merge.js'
 import { ACCOUNT_TYPES, LOCAL_FREQUENCIES } from './api.js'
 import { getReceipt, newId, putReceipt, receiptIds, removeReceipts, STORES, transactAll, VERSION } from './db.js'
 
@@ -16,6 +18,7 @@ const UPGRADES = [
   (data) => data, // version 2 to 3 only changed how records are encrypted on the device
   (data) => ({ ...data, profiles: [], places: [], receipts: [] }), // version 3 to 4
   (data) => ({ ...data, invoices: [] }), // version 4 to 5
+  (data) => data, // version 5 to 6 only added settings that aren't in backups
 ]
 
 const encode = (value) => new TextEncoder().encode(value)
@@ -50,6 +53,25 @@ export async function replaceAll(data) {
   })
   const kept = new Set(receipts.map((r) => r.id))
   await removeReceipts((await receiptIds()).filter((id) => !kept.has(id)))
+  restorePreferences(data.preferences)
+}
+
+// Adds a backup to what is on this device, in one step. Returns how many entries are new.
+export async function mergeAll(data) {
+  check(data)
+  const present = new Set(await receiptIds())
+  for (const r of data.receipts ?? []) if (!present.has(r.id)) await putReceipt({ ...r, data: fromBase64(r.data).buffer })
+  return transactAll(STORES, 'readwrite', async (db) => {
+    const mine = {}
+    for (const store of STORES) mine[store] = await db.getAll(store)
+    const merged = mergeRecords(mine, data)
+    check(merged.data)
+    for (const store of STORES) {
+      const old = new Map(mine[store].map((r) => [r.id, r]))
+      for (const record of merged.data[store]) if (old.get(record.id) !== record) await db.put(store, record)
+    }
+    return merged.added
+  })
 }
 
 async function readReceipts() {
@@ -95,6 +117,7 @@ export function check(data) {
   all('places', (p) => isText(p.name) && p.name && isText(p.location))
   const isPhoto = (r) => isText(r?.id) && /^image\/(webp|jpeg|png)$/.test(r.type) && isText(r.data) && /^[A-Za-z0-9+/]+=*$/.test(r.data)
   if (data.receipts !== undefined && !(Array.isArray(data.receipts) && data.receipts.every(isPhoto))) bad('some receipts are damaged')
+  if (data.preferences !== undefined && !Object.values(data.preferences ?? { bad }).every(isText)) bad('the settings are damaged')
   all('people', (p) => isText(p.name) && p.name && Number.isSafeInteger(p.openingMinor) && (p.dueDay === '' || isDay(p.dueDay)))
   all('goals', (g) => isText(g.name) && g.name && isPositive(g.targetMinor) && (g.deadline === '' || isDay(g.deadline)))
   all('goalEntries', (e) => goalIds.has(e.goalId) && isDay(e.day) && Number.isSafeInteger(e.amountMinor))
@@ -124,15 +147,25 @@ async function makeKey(password, salt, iterations) {
 
 const checksum = async (value) => toBase64(await crypto.subtle.digest('SHA-256', encode(value)))
 
-export async function createBackup(password = '') {
-  const data = JSON.stringify({ ...(await readAll()), receipts: await readReceipts() })
-  const file = { app: APP, version: VERSION, createdAt: new Date().toISOString() }
-  if (!password) return JSON.stringify({ ...file, checksum: await checksum(data), data })
+// Lets the app make encrypted backups later without storing the password. The key can't be
+// read out of the browser.
+export async function makeBackupKey(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
+  return { key: await makeKey(password, salt, ITERATIONS), salt, iterations: ITERATIONS }
+}
+
+// Changes whenever a record does
+export const fingerprint = async () => checksum(JSON.stringify(await readAll()))
+
+// secret: a password, or what makeBackupKey returned. Without one the file isn't encrypted.
+export async function createBackup(secret = '') {
+  const data = JSON.stringify({ ...(await readAll()), receipts: await readReceipts(), preferences: readPreferences() })
+  const file = { app: APP, version: VERSION, createdAt: new Date().toISOString() }
+  if (!secret) return JSON.stringify({ ...file, checksum: await checksum(data), data })
+  const { key, salt, iterations } = typeof secret === 'string' ? await makeBackupKey(secret) : secret
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const key = await makeKey(password, salt, ITERATIONS)
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encode(data))
-  return JSON.stringify({ ...file, iterations: ITERATIONS, salt: toBase64(salt), iv: toBase64(iv), encrypted: toBase64(encrypted) })
+  return JSON.stringify({ ...file, iterations, salt: toBase64(salt), iv: toBase64(iv), encrypted: toBase64(encrypted) })
 }
 
 // Reads a backup file without changing anything. An encrypted file read without a

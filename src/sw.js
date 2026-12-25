@@ -24,6 +24,14 @@ self.addEventListener('message', (event) => {
   if (event.data === 'activate') self.skipWaiting()
 })
 
+// A tap on a reminder opens the app, or brings it to the front
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow(event.notification.data.to)))
+  )
+})
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)

@@ -22,6 +22,7 @@ const MIGRATIONS = [
     for (const store of ['profiles', 'places', 'receipts']) db.createObjectStore(store, { keyPath: 'id' })
   },
   (db) => db.createObjectStore('invoices', { keyPath: 'id' }),
+  (db) => db.createObjectStore('device', { keyPath: 'id' }), // settings that never go into a backup
 ]
 
 export const VERSION = MIGRATIONS.length
@@ -269,12 +270,17 @@ export const emptyVault = () =>
 // Works without the PIN, for someone who has forgotten it
 export const eraseEverything = () =>
   takeTurn('readwrite', async () => {
-    const stores = ['vault', 'receipts', ...STORES]
+    const stores = ['vault', 'receipts', 'device', ...STORES]
     await inTransaction(await open(), stores, 'readwrite', async (tx) => {
       for (const name of stores) await tx.clear(name)
     })
     setVaultKey(null)
   })
+
+// Settings of this device only. They aren't encrypted, so nothing private may go here.
+export const readDevice = async (id) => inTransaction(await open(), ['device'], 'readonly', (tx) => tx.get('device', id))
+export const writeDevice = async (record) => inTransaction(await open(), ['device'], 'readwrite', (tx) => tx.put('device', record))
+export const removeDevice = async (id) => inTransaction(await open(), ['device'], 'readwrite', (tx) => tx.remove('device', id))
 
 // ---- Receipt photos ----
 // Kept one by one instead of in the vault's blocks, because they are large. While a PIN is

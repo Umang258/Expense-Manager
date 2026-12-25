@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Personalise from './Personalise'
 import { getTheme, setTheme } from '../utils/theme'
 import { install, useInstallState } from '../utils/install'
 
@@ -8,7 +9,7 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ]
 
-export default function AppSettings() {
+export default function AppSettings({ local }) {
   const [theme, setCurrent] = useState(getTheme)
   const installState = useInstallState()
 
@@ -41,6 +42,7 @@ export default function AppSettings() {
             ))}
           </div>
         </fieldset>
+        <Personalise local={local} />
         <div>
           <h3 className="text-sm font-medium text-app-muted mb-2">Install</h3>
           {installState === 'installed' && <p className="text-app text-sm">The app is installed on this device.</p>}

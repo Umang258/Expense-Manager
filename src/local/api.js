@@ -483,6 +483,7 @@ const budgets = {
     (await budgetsFor(year, month))
       .filter((b) => b.percentUsed >= 75)
       .map((b) => ({
+        id: b.id,
         type: b.percentUsed >= 100 ? 'exceeded' : 'warning',
         categoryName: isYearly(b) ? `${b.categoryName} (year)` : b.categoryName,
         budget: fromMinor(b.amountMinor),

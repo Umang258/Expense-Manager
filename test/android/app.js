@@ -249,7 +249,7 @@ try {
     ok(files().length === 2, 'the first automatic backup is saved', files().join())
     picture('15-automatic')
     await go('Dashboard')
-    await add('5 gum')
+    await add('5 lunch gum')
     shell('input keyevent HOME')
     await wait(3000)
     ok(files().length === 2, 'no second one on the same day', files().join())

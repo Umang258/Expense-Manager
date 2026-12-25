@@ -37,11 +37,14 @@ export default function BackupSettings({ onBackup }) {
     }
   }
 
+  const showSaved = (day) => {
+    onBackup(day)
+    setStatus({ text: 'Backup saved.' })
+  }
+
   const backUpNow = async () => {
     const saved = await backUp({ force: true })
-    if (!saved) return
-    onBackup(saved.lastDay)
-    setStatus({ text: 'Backup saved.' })
+    if (saved) showSaved(saved.lastDay)
   }
 
   const setUp = (e) => {
@@ -54,7 +57,10 @@ export default function BackupSettings({ onBackup }) {
       await setUpAutoBackup({ ...chosen, every: form.every, password: form.password })
       if (settings && settings.folder !== chosen.folder) await releaseFolder(settings.folder)
       setForm(null)
-      await backUpNow()
+      // Coming back from choosing the folder may have started this backup already, so it isn't forced
+      await backUp()
+      const { lastDay } = (await readAutoBackup()) ?? {}
+      if (lastDay) showSaved(lastDay)
     })
   }
 

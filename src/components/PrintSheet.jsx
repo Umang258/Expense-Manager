@@ -18,7 +18,8 @@ export default function PrintSheet({ fileName, onDone, children }) {
     const title = document.title
     document.title = fileName
     const finish = () => done.current()
-    window.addEventListener('afterprint', finish)
+    // Android sends this after drawing the preview, and draws the page again for the file itself
+    if (!isNative) window.addEventListener('afterprint', finish)
     const print = async () => {
       if (isNative) {
         const { print } = await import('../native/device')

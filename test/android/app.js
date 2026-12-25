@@ -182,7 +182,8 @@ try {
     await page.locator('.print-sheet').waitFor({ state: 'detached' })
     const pdf = findFile('expense-report*.pdf*')
     adb('pull', pdf, `${OUT}/report.pdf`)
-    ok(Boolean(pdf), 'a report can be saved as a PDF')
+    const text = execFileSync('pdftotext', ['-layout', `${OUT}/report.pdf`, '-'], { encoding: 'utf8' })
+    ok(/Expense report: All time/.test(text) && /grocery/.test(text) && !/Export CSV/.test(text), 'a report can be saved as a PDF, with the report in it', text.slice(0, 300))
   })
 
   // Read a receipt

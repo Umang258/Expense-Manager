@@ -136,7 +136,16 @@ try {
   const home = async (pattern, message) => {
     shell('input keyevent HOME')
     await wait(1500)
-    return until(() => { const screen = readScreen(); return pattern.test(screen) && screen }, message)
+    let tries = 0
+    return until(async () => {
+      const screen = readScreen()
+      if (pattern.test(screen)) return screen
+      // The widgets may be on the second page of the home screen
+      if (++tries % 2) shell('input swipe 900 1300 150 1300 200')
+      else shell('input keyevent HOME')
+      await wait(1000)
+      return false
+    }, message)
   }
   await part('widgets', async () => {
     for (const name of ['This month', 'Last 16 weeks']) {
@@ -280,11 +289,11 @@ try {
   })
 
   await part('widgets while locked', async () => {
+    const kept = shell(`run-as ${PKG} cat shared_prefs/widgets.xml`)
+    ok(/hidden/.test(kept) && !/₹|levels/.test(kept), 'no unencrypted summary is left on the phone', kept)
     const screen = await home(/Hidden for your privacy/, 'the widgets to hide the records')
     ok(!/₹|in a row/.test(screen), 'widgets show no records while the lock is on')
     picture('11-widgets-locked')
-    const kept = shell(`run-as ${PKG} cat shared_prefs/widgets.xml`)
-    ok(!/₹|levels/.test(kept), 'no unencrypted summary is left on the phone', kept)
     await open()
   })
 

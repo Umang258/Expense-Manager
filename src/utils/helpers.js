@@ -1,16 +1,20 @@
 import { startOfMonth, endOfMonth, format, parseISO } from 'date-fns'
 import { amountsHidden } from './privacy.js'
+import { decimalsOf, getMainCurrency } from './currencies.js'
 import { sumAmounts } from './money.js'
 import { dateKey } from './transactions.js'
 
-export function formatCurrency(amount) {
-  if (amountsHidden()) return '₹•••'
-  return new Intl.NumberFormat('en-IN', {
+export function formatCurrency(amount, currency = getMainCurrency()) {
+  const decimals = decimalsOf(currency)
+  const formatter = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount)
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : decimals,
+    maximumFractionDigits: decimals,
+  })
+  if (amountsHidden()) return `${formatter.formatToParts(0).find((p) => p.type === 'currency').value}•••`
+  return formatter.format(amount)
 }
 
 export function formatDate(dateStr) {
@@ -36,7 +40,11 @@ export function filterByMonth(transactions, year, month) {
 }
 
 export function getMonthlyReport(transactions, year, month) {
-  const filtered = filterByMonth(transactions, year, month)
+  return getReport(filterByMonth(transactions, year, month))
+}
+
+// Adds up a list of transactions
+export function getReport(filtered) {
   const total = (list) => sumAmounts(list.map((t) => t.amount))
   const expenses = filtered.filter((t) => t.type === 'expense')
   const totalIncome = total(filtered.filter((t) => t.type === 'income'))

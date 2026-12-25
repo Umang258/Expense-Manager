@@ -4,6 +4,8 @@ import { useCategories } from '../hooks/useCategories'
 import { useBudgets } from '../hooks/useBudgets'
 import { api } from '../services/api'
 import { formatCurrency } from '../utils/helpers'
+import { amountStep } from '../utils/currencies'
+import MoneySettings from '../components/MoneySettings'
 import Layout from '../components/Layout'
 import Dropdown from '../components/Dropdown'
 import AppSettings from '../components/AppSettings'
@@ -91,6 +93,8 @@ export default function Settings() {
 
         {user?.local && <ProfileManager />}
 
+        {user?.local && <MoneySettings key={user.id} />}
+
         <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Account</h2>
@@ -172,8 +176,8 @@ export default function Settings() {
               )}
               <input
                 type="number"
-                step="0.01"
-                min="0.01"
+                step={amountStep()}
+                min={amountStep()}
                 value={budgetAmount}
                 onChange={(e) => setBudgetAmount(e.target.value)}
                 placeholder="Amount"

@@ -21,12 +21,13 @@ export function getDateRange(preset, custom = {}, now = new Date()) {
   }
 }
 
-export function filterTransactions(transactions, { type = 'all', categoryId = '', accountId = '', search = '', from = '', to = '' } = {}) {
+export function filterTransactions(transactions, { type = 'all', categoryId = '', accountId = '', search = '', from = '', to = '', min = '', max = '' } = {}) {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   return transactions.filter((t) => {
     if (type !== 'all' && t.type !== type) return false
     if (categoryId && t.categoryId !== categoryId) return false
     if (accountId && t.accountId !== accountId) return false
+    if ((min !== '' && t.amount < Number(min)) || (max !== '' && t.amount > Number(max))) return false
     const day = dateKey(t)
     if ((from && day < from) || (to && day > to)) return false
     const text = [t.categoryName, t.merchant, t.location, t.accountName, t.note, t.paymentMethod, t.amount].join(' ').toLowerCase()
@@ -45,6 +46,7 @@ function csvCell(value) {
 export function toCsv(transactions) {
   // Only records kept on the device have accounts and merchants
   const local = transactions.some((t) => t.accountName)
+  const foreign = transactions.some((t) => t.currency)
   const rows = transactions.map((t) => [
     dateKey(t),
     t.type === 'income' ? 'Income' : 'Expense',
@@ -53,8 +55,9 @@ export function toCsv(transactions) {
     t.paymentMethod,
     t.note,
     ...(local ? [t.accountName, t.merchant, t.location] : []),
+    ...(foreign ? [t.accountAmount ?? '', t.currency ?? '', t.rate ?? ''] : []),
   ])
-  return [['Date', 'Type', 'Category', 'Amount', 'Payment Method', 'Note', ...(local ? ['Account', 'Merchant', 'Location'] : [])], ...rows]
+  return [['Date', 'Type', 'Category', 'Amount', 'Payment Method', 'Note', ...(local ? ['Account', 'Merchant', 'Location'] : []), ...(foreign ? ['Account Amount', 'Account Currency', 'Rate'] : [])], ...rows]
     .map((row) => row.map(csvCell).join(','))
     .join('\r\n')
 }

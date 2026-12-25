@@ -1,7 +1,8 @@
 import {
   getProfile, getReceipt, MAIN_PROFILE, newId, profileOf, putReceipt, receiptIds, removeReceipts, STORES, transact, transactAll,
 } from './db.js'
-import { fail, find, text } from './shared.js'
+import { getMainCurrency, setMainCurrency } from '../utils/currencies.js'
+import { fail, find, readCurrency, readRate, text } from './shared.js'
 
 export const PROFILE_KINDS = ['personal', 'business', 'family', 'freelance']
 
@@ -18,8 +19,36 @@ export const profiles = {
     const name = text(data.name) || fail('Name is required')
     if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`You already have a profile called "${name}"`)
     const profile = { id: id ?? newId(), name, kind: PROFILE_KINDS.includes(data.kind) ? data.kind : 'personal' }
-    await transactAll(['profiles'], 'readwrite', (db) => db.put('profiles', profile))
+    await transactAll(['profiles'], 'readwrite', async (db) => db.put('profiles', { ...(await db.get('profiles', profile.id)), ...profile }))
     return profile.id
+  },
+
+  // What the open profile uses for money and invoices
+  settings: () =>
+    transact(['profiles'], 'readonly', async (db) => {
+      const { rates = {}, business = { name: '', details: '' } } = await db.profile()
+      return { currency: getMainCurrency(), rates, business }
+    }),
+
+  setRate: (code, rate) =>
+    transact(['profiles'], 'readwrite', async (db) => {
+      const profile = await db.profile()
+      await db.saveProfile({ ...profile, rates: { ...profile.rates, [readCurrency(code)]: readRate(rate) } })
+    }),
+
+  setBusiness: ({ name, details }) =>
+    transact(['profiles'], 'readwrite', async (db) => db.saveProfile({ ...(await db.profile()), business: { name: text(name), details: text(details) } })),
+
+  // Only for a profile without any amounts, because they would all need converting
+  setCurrency: async (code) => {
+    const currency = readCurrency(code)
+    const stores = ['transactions', 'budgets', 'goals', 'people', 'recurring', 'invoices']
+    await transact([...stores, 'accounts', 'profiles'], 'readwrite', async (db) => {
+      const used = (await db.getAll('accounts')).some((a) => a.currency || a.openingMinor || a.limitMinor)
+      for (const store of stores) if (used || (await db.getAll(store)).length > 0) fail('The currency can only be changed before you add any amounts. Add a new profile to use another currency.')
+      await db.saveProfile({ ...(await db.profile()), currency, rates: {} })
+    })
+    setMainCurrency(currency)
   },
 
   // Deletes the profile with all of its records and photos

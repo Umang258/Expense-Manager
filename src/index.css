@@ -39,6 +39,7 @@
 
 @media print {
   body { background-color: white; }
+  body:has(> .print-sheet) #root { display: none; }
 }
 
 /* Modern select dropdown options */

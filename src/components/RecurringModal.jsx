@@ -1,3 +1,4 @@
+import { amountStep } from '../utils/currencies'
 import { useState } from 'react'
 import { format } from 'date-fns'
 import Modal from './Modal'
@@ -37,7 +38,7 @@ export default function RecurringModal({ item, onClose, onSaved }) {
   const transfer = form.type === 'transfer'
   const { accounts } = useAccounts()
   // A closed account can only stay on a payment that already uses it
-  const accountOptions = accounts.filter((a) => !a.closed || a.id === item?.accountId || a.id === item?.toAccountId).map((a) => ({ value: a.id, label: a.name }))
+  const accountOptions = accounts.filter((a) => (!a.closed && !a.foreign) || a.id === item?.accountId || a.id === item?.toAccountId).map((a) => ({ value: a.id, label: a.name }))
   const { categories: available, loading } = useCategories(form.type)
   // Keep showing the payment's category if it has since been deleted
   const categories =
@@ -86,7 +87,7 @@ export default function RecurringModal({ item, onClose, onSaved }) {
         )}
         <label className="block">
           <span className={labelClass}>Amount *</span>
-          <input type="number" step="0.01" min="0.01" required value={form.amount} onChange={(e) => set('amount')(e.target.value)} className={inputClass} placeholder="0.00" />
+          <input type="number" step={amountStep()} min={amountStep()} required value={form.amount} onChange={(e) => set('amount')(e.target.value)} className={inputClass} placeholder="0.00" />
         </label>
         {accountOptions.length > 0 && (
           <div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import { AccountModal, AdjustModal, TransferModal } from '../components/AccountForms'
+import { PrintStatement, StatementModal } from '../components/StatementModal'
 import ProgressBar from '../components/ProgressBar'
 import { useAccounts } from '../hooks/useAccounts'
 import { api } from '../services/api'
@@ -13,10 +14,11 @@ const PAGE_SIZE = 20
 const cardClass = 'rounded-2xl p-4 sm:p-6 shadow-app border border-app-light bg-app-elevated'
 const buttonClass = 'px-3 py-2 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50'
 
-function CardDetails({ card }) {
+function CardDetails({ card, currency }) {
+  const money = (amount) => formatCurrency(amount, currency)
   const rows = [
-    card.limit !== null && ['Available credit', `${formatCurrency(card.available)} of ${formatCurrency(card.limit)}`],
-    card.dueDate && ['Amount due', card.amountDue > 0 ? `${formatCurrency(card.amountDue)} by ${formatDate(card.dueDate)}` : 'Nothing due'],
+    card.limit !== null && ['Available credit', `${money(card.available)} of ${money(card.limit)}`],
+    card.dueDate && ['Amount due', card.amountDue > 0 ? `${money(card.amountDue)} by ${formatDate(card.dueDate)}` : 'Nothing due'],
     card.dueDate && ['Next statement', formatDate(card.nextStatementDate)],
   ].filter(Boolean)
   if (rows.length === 0) return null
@@ -66,7 +68,7 @@ function Activity({ account, onChanged }) {
               <p className="text-sm text-app-muted truncate">{[formatDate(item.date), item.note].filter(Boolean).join(' · ')}</p>
             </div>
             <span className={`font-semibold ${item.amount < 0 ? 'text-app-expense' : 'text-app-income'}`}>
-              {item.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(item.amount))}
+              {item.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(item.amount), account.currency)}
             </span>
             {['transfer', 'adjustment', 'loan'].includes(item.type) && (
               <button type="button" onClick={() => remove(item)} className="px-2 py-1.5 rounded-lg text-sm text-app-muted hover:text-app-expense hover:bg-app-muted">Delete</button>
@@ -86,6 +88,7 @@ function Activity({ account, onChanged }) {
 export default function Accounts() {
   const { accounts, error, refetch } = useAccounts()
   const [modal, setModal] = useState(null) // { kind, account }
+  const [statement, setStatement] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
 
   const open = accounts.filter((a) => !a.closed)
@@ -116,7 +119,8 @@ export default function Accounts() {
 
         <section className={cardClass}>
           <p className="text-sm font-medium text-app-muted">Total balance</p>
-          <p className="mt-1 text-2xl font-bold text-app">{formatCurrency(sumAmounts(accounts.map((a) => a.balance)))}</p>
+          <p className="mt-1 text-2xl font-bold text-app">{formatCurrency(sumAmounts(accounts.map((a) => a.mainBalance)))}</p>
+          {accounts.some((a) => a.foreign) && <p className="mt-1 text-sm text-app-muted">Other currencies are converted at your saved rates. You can change them in Settings.</p>}
         </section>
 
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -125,12 +129,14 @@ export default function Accounts() {
               <button type="button" onClick={() => setSelectedId(a.id)} aria-pressed={a.id === selected?.id} className="w-full text-left">
                 <span className="block font-medium text-app truncate">{a.name}</span>
                 <span className="block text-sm text-app-muted">{ACCOUNT_TYPE_LABELS[a.type]}{a.closed && ' · Closed'}</span>
-                <span className={`block mt-2 text-xl font-bold ${a.balance < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(a.balance)}</span>
+                <span className={`block mt-2 text-xl font-bold ${a.balance < 0 ? 'text-app-expense' : 'text-app'}`}>{formatCurrency(a.balance, a.currency)}</span>
+                {a.foreign && <span className="block text-sm text-app-muted">About {formatCurrency(a.mainBalance)}</span>}
               </button>
-              {a.card && !a.closed && <CardDetails card={a.card} />}
+              {a.card && !a.closed && <CardDetails card={a.card} currency={a.currency} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {!a.closed && <button type="button" onClick={() => setModal({ kind: 'account', account: a })} className={buttonClass}>Edit</button>}
                 {!a.closed && <button type="button" onClick={() => setModal({ kind: 'adjust', account: a })} className={buttonClass}>Correct balance</button>}
+                <button type="button" onClick={() => setModal({ kind: 'statement', account: a })} className={buttonClass}>Statement</button>
                 <button type="button" onClick={() => setClosed(a, !a.closed)} className={buttonClass}>{a.closed ? 'Open again' : 'Close'}</button>
               </div>
             </li>
@@ -142,6 +148,8 @@ export default function Accounts() {
 
       {modal?.kind === 'account' && <AccountModal account={modal.account} onClose={close} onSaved={refetch} />}
       {modal?.kind === 'adjust' && <AdjustModal account={modal.account} onClose={close} onSaved={refetch} />}
+      {modal?.kind === 'statement' && <StatementModal account={modal.account} onClose={close} onReady={setStatement} />}
+      {statement && <PrintStatement {...statement} onDone={() => setStatement(null)} />}
       {modal?.kind === 'transfer' && <TransferModal accounts={open} onClose={close} onSaved={refetch} />}
     </Layout>
   )

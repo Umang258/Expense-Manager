@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import CategoryIcon from './CategoryIcon'
 import Dropdown from './Dropdown'
 import { formatCurrency, formatDate } from '../utils/helpers'
+import { amountsHidden } from '../utils/privacy'
 import { sumAmounts } from '../utils/money'
 import { downloadCsv, filterTransactions, getDateRange } from '../utils/transactions'
 
@@ -22,12 +23,13 @@ export default function TransactionList({ transactions, categories, accounts = [
     setVisible(PAGE_SIZE)
   }
   const setFilter = (name) => change((value) => setFilters((f) => ({ ...f, [name]: value })))
+  const [amounts, setAmounts] = useState({ min: '', max: '' })
   const setDate = (name) => change((value) => setCustom((c) => ({ ...c, [name]: value })))
 
   const styles = new Map(categories.filter((c) => c.icon || c.color).map((c) => [c.id, c]))
   const range = getDateRange(preset, custom)
   const wrongOrder = range.from && range.to && range.from > range.to
-  const matches = filterTransactions(transactions, { ...filters, ...range })
+  const matches = filterTransactions(transactions, { ...filters, ...range, ...amounts })
   const total = (type) => sumAmounts(matches.filter((t) => t.type === type).map((t) => t.amount))
 
   return (
@@ -95,6 +97,11 @@ export default function TransactionList({ transactions, categories, accounts = [
             className="flex-1 sm:flex-none min-w-[160px]"
           />
         </div>
+        <div className="flex items-center gap-2 text-sm text-app-muted">
+          {['min', 'max'].map((name) => (
+            <input key={name} type="number" min="0" step="any" value={amounts[name]} onChange={(e) => change(setAmounts)({ ...amounts, [name]: e.target.value })} placeholder={name === 'min' ? 'Amount from' : 'Amount to'} aria-label={name === 'min' ? 'Smallest amount' : 'Largest amount'} className={`w-full sm:w-40 min-w-0 ${inputClass}`} />
+          ))}
+        </div>
         {preset === 'custom' && (
           <div className="flex flex-wrap gap-3">
             {['from', 'to'].map((name) => (
@@ -125,7 +132,7 @@ export default function TransactionList({ transactions, categories, accounts = [
               {styles.has(t.categoryId) && <CategoryIcon category={styles.get(t.categoryId)} />}
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-app truncate">{t.categoryName || 'Uncategorized'}</p>
-                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.receiptId && '📎', t.merchant, t.location, accounts.length > 1 && t.accountName, t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
+                <p className="text-sm text-app-muted truncate">{[formatDate(t.date), t.currency && `${formatCurrency(t.accountAmount, t.currency)} at ${amountsHidden() ? '•••' : t.rate}`, t.receiptId && '📎', t.merchant, t.location, accounts.length > 1 && t.accountName, t.paymentMethod, t.note].filter(Boolean).join(' · ')}</p>
                 {t.waiting && (
                   <p className="text-xs font-medium mt-0.5" style={{ color: `hsl(var(--color-${t.error ? 'error' : 'warning'}))` }}>
                     {t.error ? `Not saved: ${t.error}` : 'Waiting to be sent'}

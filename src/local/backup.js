@@ -1,4 +1,5 @@
 import { isDay, occurrence } from '../../server/utils/recurrence.js'
+import { DEFAULT_CURRENCY, isCurrency } from '../utils/currencies.js'
 import { toMinor } from '../utils/money.js'
 import { ACCOUNT_TYPES, LOCAL_FREQUENCIES } from './api.js'
 import { getReceipt, newId, putReceipt, receiptIds, removeReceipts, STORES, transactAll, VERSION } from './db.js'
@@ -14,6 +15,7 @@ const UPGRADES = [
   (data) => ({ ...data, goals: [], goalEntries: [], people: [] }), // version 1 to 2
   (data) => data, // version 2 to 3 only changed how records are encrypted on the device
   (data) => ({ ...data, profiles: [], places: [], receipts: [] }), // version 3 to 4
+  (data) => ({ ...data, invoices: [] }), // version 4 to 5
 ]
 
 const encode = (value) => new TextEncoder().encode(value)
@@ -74,6 +76,7 @@ export function check(data) {
   }
   const all = (store, test) => data[store].every(test) || bad(`some ${store} are damaged`)
   const accountIds = new Set(data.accounts.map((a) => a.id))
+  const currencies = new Map(data.accounts.map((a) => [a.id, a.currency]))
   const personIds = new Set(data.people.map((p) => p.id))
   const goalIds = new Set(data.goals.map((g) => g.id))
   const isMoneyIn = (v) => v === 'income' || v === 'expense'
@@ -82,9 +85,13 @@ export function check(data) {
   const isOptional = (v, test) => v === undefined || v === null || test(v)
   const isDayOfMonth = (v) => Number.isInteger(v) && v >= 1 && v <= 31
   all('accounts', (a) =>
-    isText(a.name) && a.name && ACCOUNT_TYPES.includes(a.type) && Number.isSafeInteger(a.openingMinor) && typeof a.closed === 'boolean' &&
+    isText(a.name) && a.name && ACCOUNT_TYPES.includes(a.type) && Number.isSafeInteger(a.openingMinor) && typeof a.closed === 'boolean' && isOptional(a.currency, isCurrency) &&
     isOptional(a.limitMinor, isPositive) && isOptional(a.statementDay, isDayOfMonth) && isOptional(a.dueDay, isDayOfMonth))
-  all('profiles', (p) => isText(p.name) && p.name)
+  const isRate = (v) => typeof v === 'number' && v > 0
+  all('profiles', (p) => isText(p.name) && p.name && isOptional(p.currency, isCurrency) && Object.values(p.rates ?? {}).every(isRate))
+  all('invoices', (i) =>
+    isText(i.number) && isText(i.customer) && isDay(i.issueDay) && (i.dueDay === '' || isDay(i.dueDay)) && (i.paidDay === '' || isDay(i.paidDay)) &&
+    Array.isArray(i.lines) && i.lines.every((l) => isText(l.description) && l.quantity > 0 && Number.isSafeInteger(l.priceMinor) && l.priceMinor >= 0))
   all('places', (p) => isText(p.name) && p.name && isText(p.location))
   const isPhoto = (r) => isText(r?.id) && /^image\/(webp|jpeg|png)$/.test(r.type) && isText(r.data) && /^[A-Za-z0-9+/]+=*$/.test(r.data)
   if (data.receipts !== undefined && !(Array.isArray(data.receipts) && data.receipts.every(isPhoto))) bad('some receipts are damaged')
@@ -101,9 +108,11 @@ export function check(data) {
     LOCAL_FREQUENCIES.includes(r.frequency) && isOptional(r.interval, isPositive) && isDay(r.startDay) && (r.endDay === '' || isDay(r.endDay)) && Number.isSafeInteger(r.added) && r.added >= 0)
   all('transactions', (t) => {
     if (!isDay(t.day) || !accountIds.has(t.accountId)) return false
-    if (t.type === 'transfer') return isPositive(t.amountMinor) && accountIds.has(t.toAccountId) && t.toAccountId !== t.accountId
+    if (t.type === 'transfer') return isPositive(t.amountMinor) && accountIds.has(t.toAccountId) && t.toAccountId !== t.accountId &&
+      (currencies.get(t.accountId) === currencies.get(t.toAccountId) || isPositive(t.toAmountMinor))
     if (t.type === 'loan') return Number.isSafeInteger(t.amountMinor) && personIds.has(t.personId)
     if (t.type === 'adjustment') return Number.isSafeInteger(t.amountMinor)
+    if (currencies.get(t.accountId) && !(isPositive(t.accountMinor) && isRate(t.rate))) return false
     return isMoneyIn(t.type) && isPositive(t.amountMinor) && isText(t.categoryId) && isText(t.categoryName)
   })
 }
@@ -162,7 +171,7 @@ export function fromOnlineAccount({ categories, transactions, budgets, recurring
   const common = (item) => ({
     id: item.id,
     type: item.type,
-    amountMinor: toMinor(item.amount),
+    amountMinor: toMinor(item.amount, DEFAULT_CURRENCY),
     accountId: account.id,
     categoryId: item.categoryId,
     categoryName: item.categoryName,
@@ -175,6 +184,7 @@ export function fromOnlineAccount({ categories, transactions, budgets, recurring
     people: [],
     profiles: [],
     places: [],
+    invoices: [],
     accounts: [account],
     categories: categories.map(({ id, name, type }) => ({ id, name, type })),
     transactions: transactions.map((t) => ({
@@ -184,7 +194,7 @@ export function fromOnlineAccount({ categories, transactions, budgets, recurring
       ...(t.recurring && { recurringKey: `online:${t.id}` }),
     })),
     budgets: budgets.map((b) => ({
-      id: `${b.categoryId ?? 'overall'}:${month}`, month, categoryId: b.categoryId, categoryName: b.categoryName, amountMinor: toMinor(b.amount),
+      id: `${b.categoryId ?? 'overall'}:${month}`, month, categoryId: b.categoryId, categoryName: b.categoryName, amountMinor: toMinor(b.amount, DEFAULT_CURRENCY),
     })),
     recurring: recurring.map((r) => {
       // The server doesn't say how many payments it has added, so count up to the next one

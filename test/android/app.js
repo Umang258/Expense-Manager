@@ -49,6 +49,8 @@ let page
 try {
   adb('install', '-r', process.argv[2])
   shell(`pm clear ${PKG}`)
+  // On a slow emulator, a message about another app could cover this one
+  shell('settings put global hide_error_dialogs 1')
   const [device] = await android.devices()
   const open = async () => {
     shell(`am start -W -n ${PKG}/.MainActivity`)
@@ -278,8 +280,8 @@ try {
     shell('input keyevent ENTER')
     const known = () => /"count":[1-9]/.test(shell('dumpsys fingerprint'))
     for (let i = 0; i < 40 && !known(); i++) {
-      const next = readScreen().match(/text="(I agree|Agree|More|Next|Start|Continue)"/)
-      if (next) await tap(new RegExp(`^${next[1]}$`))
+      const next = readScreen().match(/text="(I agree|Agree|More|Next|Start|Continue)"/i)
+      if (next) await tap(new RegExp(`^${next[1]}$`, 'i'))
       else finger(1)
       await wait(700)
     }

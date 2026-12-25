@@ -4,6 +4,7 @@
   "installCommand": "npm ci && npm ci --prefix server",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "regions": ["bom1"],
   "headers": [
     {
       "source": "/(.*)",

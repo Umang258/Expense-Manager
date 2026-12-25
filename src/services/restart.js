@@ -5,7 +5,7 @@ export function recheckRecurring() {
 
 // Opens the app again after all records were replaced
 export function restart() {
-  for (const key of ['profile', 'remindersSeen', 'notified']) localStorage.removeItem(key)
+  for (const key of ['profile', 'remindersSeen', 'notified', 'plannedReminders']) localStorage.removeItem(key)
   recheckRecurring()
   window.location.assign('/')
 }

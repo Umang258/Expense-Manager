@@ -14,7 +14,7 @@ export function StatementModal({ account, onClose, onReady }) {
     <FormModal title={`${account.name} Statement`} action="Save as PDF" onSave={save} onClose={onClose}>
       <Field label="From *"><input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} /></Field>
       <Field label="To *"><input type="date" required value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} /></Field>
-      <p className="text-sm text-app-muted">Your browser's print window opens. Choose "Save as PDF" there.</p>
+      <p className="text-sm text-app-muted">The print window opens. Choose "Save as PDF" there.</p>
     </FormModal>
   )
 }

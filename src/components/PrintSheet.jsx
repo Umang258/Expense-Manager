@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { isNative } from '../services/platform'
 
 export const th = 'py-1.5 pr-3 text-left font-semibold border-b border-black'
 export const td = 'py-1.5 pr-3 align-top border-b border-gray-300'
@@ -18,7 +19,14 @@ export default function PrintSheet({ fileName, onDone, children }) {
     document.title = fileName
     const finish = () => done.current()
     window.addEventListener('afterprint', finish)
-    const timer = setTimeout(() => window.print(), 50)
+    const print = async () => {
+      if (isNative) {
+        const { print } = await import('../native/device')
+        await print(fileName).catch((err) => alert(err.message))
+        finish()
+      } else window.print()
+    }
+    const timer = setTimeout(print, 50)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('afterprint', finish)

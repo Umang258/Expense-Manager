@@ -1,6 +1,7 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { isNative } from './services/platform'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Skeleton from './components/Skeleton'
@@ -22,6 +23,8 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 const Import = lazy(() => import('./pages/Import'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
+
+const NativeApp = isNative ? lazy(() => import('./native/NativeApp')) : null
 
 function PageLoading() {
   const { user } = useAuth()
@@ -67,6 +70,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        {NativeApp && <Suspense><NativeApp /></Suspense>}
         <Suspense fallback={<PageLoading />}>
           <AppRoutes />
         </Suspense>

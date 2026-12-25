@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNative } from '../services/platform'
 import Personalise from './Personalise'
 import { getTheme, setTheme } from '../utils/theme'
 import { install, useInstallState } from '../utils/install'
@@ -22,7 +23,7 @@ export default function AppSettings({ local }) {
     <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
       <div className="px-6 py-4 border-b border-app-light">
         <h2 className="text-base font-semibold text-app">App</h2>
-        <p className="text-sm text-app-muted mt-0.5">Appearance and installing on your device</p>
+        <p className="text-sm text-app-muted mt-0.5">{isNative ? 'Appearance' : 'Appearance and installing on your device'}</p>
       </div>
       <div className="p-6 space-y-6">
         <fieldset>
@@ -43,7 +44,7 @@ export default function AppSettings({ local }) {
           </div>
         </fieldset>
         <Personalise local={local} />
-        <div>
+        {!isNative && <div>
           <h3 className="text-sm font-medium text-app-muted mb-2">Install</h3>
           {installState === 'installed' && <p className="text-app text-sm">The app is installed on this device.</p>}
           {installState === 'ready' && (
@@ -57,7 +58,7 @@ export default function AppSettings({ local }) {
               <li>Android: open the Chrome menu, then tap Install app or Add to Home screen.</li>
             </ul>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   )

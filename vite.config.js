@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -19,7 +20,7 @@ const OCR_FILES = Object.fromEntries(
   ].map((path) => [`ocr/${path.split('/').pop()}`, new URL(path, modules)])
 )
 
-function ocrFiles() {
+function ocrFiles({ unpack = false } = {}) {
   return {
     name: 'ocr-files',
     configureServer(server) {
@@ -31,7 +32,11 @@ function ocrFiles() {
       })
     },
     generateBundle() {
-      for (const [fileName, file] of Object.entries(OCR_FILES)) this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
+      for (const [fileName, file] of Object.entries(OCR_FILES)) {
+        const source = readFileSync(file)
+        if (unpack && fileName.endsWith('.gz')) this.emitFile({ type: 'asset', fileName: fileName.slice(0, -3), source: gunzipSync(source) })
+        else this.emitFile({ type: 'asset', fileName, source })
+      }
     },
   }
 }
@@ -47,6 +52,22 @@ function checkPolicy(html) {
   const hash = createHash('sha256').update(script).digest('base64')
   if (!HEADERS['Content-Security-Policy'].includes(`'sha256-${hash}'`)) {
     throw new Error(`The script in index.html has changed. Put 'sha256-${hash}' in the Content-Security-Policy in vercel.json.`)
+  }
+}
+
+// The Android app has no server that sends headers, so the policy goes in the page. Nothing
+// outside the app is allowed.
+function androidPage() {
+  return {
+    name: 'android-page',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        checkPolicy(html.replaceAll('\r\n', '\n'))
+        const policy = HEADERS['Content-Security-Policy'].replace("; frame-ancestors 'none'", '').replace(/ https:[^ ;]+/g, '').replace("frame-src;", "frame-src 'none';")
+        return html.replaceAll('\r\n', '\n').replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+      },
+    },
   }
 }
 
@@ -78,11 +99,11 @@ function serviceWorker() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), ocrFiles(), serviceWorker()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), ...(mode === 'android' ? [ocrFiles({ unpack: true }), androidPage()] : [ocrFiles(), serviceWorker()])],
   server: {
     proxy: {
       '/api': { target: 'http://localhost:3001', changeOrigin: true },
     },
   },
-})
+}))

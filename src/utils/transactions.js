@@ -61,19 +61,3 @@ export function toCsv(transactions) {
     .map((row) => row.map(csvCell).join(','))
     .join('\r\n')
 }
-
-export function downloadCsv(transactions, name) {
-  // The leading mark tells Excel that the file is UTF-8
-  downloadFile(`\uFEFF${toCsv(transactions)}`, `${name}.csv`, 'text/csv;charset=utf-8')
-}
-
-export function downloadFile(contents, name, type) {
-  const url = URL.createObjectURL(new Blob([contents], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}

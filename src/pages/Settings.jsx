@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNative } from '../services/platform'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCategories } from '../hooks/useCategories'
@@ -101,7 +102,7 @@ export default function Settings() {
 
         {user?.local && <MoneySettings key={user.id} />}
 
-        <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
+        {!isNative && <section className="bg-app-elevated rounded-2xl border border-app shadow-app overflow-hidden">
           <div className="px-6 py-4 border-b border-app-light">
             <h2 className="text-base font-semibold text-app">Account</h2>
             <p className="text-sm text-app-muted mt-0.5">Your profile information</p>
@@ -126,7 +127,7 @@ export default function Settings() {
               </div>
             </div>
           )}
-        </section>
+        </section>}
 
         <RecurringManager userId={user?.id} onChanged={refetchBudgets} />
 

@@ -6,6 +6,7 @@ import { InvoiceModal, PaidModal, PrintInvoice } from '../components/InvoiceForm
 import { useAccounts } from '../hooks/useAccounts'
 import { useCategories } from '../hooks/useCategories'
 import { useList } from '../hooks/useList'
+import { isNative } from '../services/platform'
 import { canAdd } from '../utils/plan'
 import PremiumNote from '../components/PremiumNote'
 import { api } from '../services/api'
@@ -40,7 +41,8 @@ export default function Invoices() {
   const share = async (i) => {
     const text = [`Invoice ${i.number}${business.name && ` from ${business.name}`}`, `For: ${i.customer}`, `Total: ${formatCurrency(i.total)}`, i.paidDay ? `Paid ${formatDate(i.paidDay)}` : i.dueDay && `Due: ${formatDate(i.dueDay)}`, business.details].filter(Boolean).join('\n')
     try {
-      if (navigator.share) await navigator.share({ title: `Invoice ${i.number}`, text })
+      if (isNative) await (await import('../native/device')).shareText(`Invoice ${i.number}`, text)
+      else if (navigator.share) await navigator.share({ title: `Invoice ${i.number}`, text })
       else {
         await navigator.clipboard.writeText(text)
         alert('Copied. You can paste it into a message.')

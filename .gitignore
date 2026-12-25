@@ -28,3 +28,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# The website's files, copied into the Android app by npm run build:android
+dist-android

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNative } from '../services/platform'
 import { canNotify } from '../services/notify'
 import { readJson, writeJson } from '../utils/preferences'
 import { REMINDER_TYPES } from '../utils/reminders'
@@ -19,10 +20,12 @@ export default function ReminderPreferences({ local }) {
     const next = { ...settings, ...change }
     writeJson('reminders', next)
     setSettings(next)
+    if (isNative) import('../native/reminders').then((r) => r.planReminders())
   }
   const toggleNotifications = async (e) => {
     const on = e.target.checked
-    if (on && (await Notification.requestPermission()) !== 'granted') return setMessage('Notifications are blocked. Allow them for this site in your browser, then try again.')
+    const allowed = !on || (isNative ? await (await import('../native/reminders')).allowReminders() : (await Notification.requestPermission()) === 'granted')
+    if (!allowed) return setMessage(`Notifications are blocked. Allow them for this ${isNative ? "app in your phone's settings" : 'site in your browser'}, then try again.`)
     setMessage('')
     save({ notifications: on })
   }
@@ -38,11 +41,11 @@ export default function ReminderPreferences({ local }) {
         <div className="grid sm:grid-cols-2">
           {types.map(([type, label]) => <Check key={type} label={label} checked={!settings.off.includes(type)} onChange={(e) => save({ off: e.target.checked ? settings.off.filter((t) => t !== type) : [...settings.off, type] })} />)}
         </div>
-        {canNotify() && (
+        {(isNative || canNotify()) && (
           <div className="pt-4 border-t border-app-light">
-            <Check label="Also show notifications while the app is open" checked={settings.notifications} onChange={toggleNotifications} />
+            <Check label={isNative ? 'Also send notifications, at 9 in the morning' : 'Also show notifications while the app is open'} checked={settings.notifications} onChange={toggleNotifications} />
             {settings.notifications && <Check label="Include names and amounts in notifications" checked={settings.details} onChange={(e) => save({ details: e.target.checked })} />}
-            <p className="mt-1 text-app-muted">They arrive while the app is open, also in the background. A website can't send them after it is closed.</p>
+            <p className="mt-1 text-app-muted">{isNative ? 'They also arrive while the app is closed, for up to two weeks after you last used it.' : "They arrive while the app is open, also in the background. A website can't send them after it is closed."}</p>
           </div>
         )}
         <p role="status" className={message ? 'text-app' : 'sr-only'}>{message}</p>

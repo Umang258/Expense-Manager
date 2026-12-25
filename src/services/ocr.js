@@ -1,3 +1,5 @@
+import { isNative } from './platform'
+
 // Reads text from a photo on this device. All of its files come from this app's own
 // address (see vite.config.js), and the photo is never sent anywhere.
 export async function readText(blob, onProgress) {
@@ -11,6 +13,7 @@ export async function readText(blob, onProgress) {
       langPath: '/ocr',
       workerBlobURL: false,
       cacheMethod: 'none', // the service worker keeps the files
+      gzip: !isNative, // Android unpacks .gz files when it builds the app
       logger: ({ status, progress }) => status === 'recognizing text' && onProgress(progress),
       errorHandler: () => {},
     })

@@ -1,0 +1,209 @@
+// Uses the Android app on a phone or emulator that is connected with adb.
+//   node test/android/app.js <app.apk>
+// Deletes the app's records on that device, and changes its clock.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { _android as android } from 'playwright-core'
+
+const PKG = 'io.github.umang258.expensemanager'
+const OUT = 'phone-test'
+mkdirSync(OUT, { recursive: true })
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8 })
+const shell = (command) => adb('shell', command)
+let failed = 0
+const ok = (condition, message, details = '') => {
+  if (!condition) failed++
+  console.log(condition ? 'ok  ' : 'FAIL', message, condition ? '' : details)
+}
+const picture = (name) => writeFileSync(`${OUT}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }))
+
+async function until(check, message, seconds = 20) {
+  for (let i = 0; i < seconds * 2; i++) {
+    const result = await check()
+    if (result) return result
+    await wait(500)
+  }
+  throw new Error(`Waited too long: ${message}`)
+}
+
+// Taps something outside the web page, such as Android's own Save button
+async function tap(pattern) {
+  const [, x1, y1, x2, y2] = await until(() => {
+    shell('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true')
+    const nodes = shell('cat /sdcard/ui.xml').match(/<node [^>]*>/g) ?? []
+    const node = nodes.find((n) => pattern.test(n.match(/ text="([^"]*)"/)?.[1]) || pattern.test(n.match(/content-desc="([^"]*)"/)?.[1]))
+    return node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+  }, `a button named ${pattern}`)
+  shell(`input tap ${(Number(x1) + Number(x2)) / 2} ${(Number(y1) + Number(y2)) / 2}`)
+}
+const inFront = () => shell('dumpsys window | grep -E mCurrentFocus || true')
+
+let page
+try {
+  adb('install', '-r', process.argv[2])
+  shell(`pm clear ${PKG}`)
+  const [device] = await android.devices()
+  const open = async () => {
+    shell(`am start -W -n ${PKG}/.MainActivity`)
+    const view = await device.webView({ pkg: PKG }, { timeout: 60000 })
+    page = await view.page()
+    page.setDefaultTimeout(20000)
+    page.on('pageerror', (e) => ok(false, 'no page errors', e.message))
+    page.on('console', (m) => /Content Security Policy|Refused to/.test(m.text()) && ok(false, 'allowed by the security policy', m.text()))
+  }
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const go = (name) => page.getByRole('link', { name, exact: true }).click()
+  const privacy = async () => {
+    await go('Settings')
+    await page.getByRole('link', { name: /^Privacy, Data/ }).click()
+  }
+  const quick = () => page.locator('#quick-add')
+  const add = async (text) => {
+    await quick().fill(text)
+    await quick().press('Enter')
+    await page.getByText(`Added ₹${text.split(' ')[0]}`).waitFor()
+  }
+
+  await open()
+  await quick().waitFor({ timeout: 60000 })
+  ok(true, 'opens straight away, without an account')
+  for (const text of ['250 lunch', '40 tea', '60 bus', '70 coffee', '80 grocery']) await add(text)
+  await wait(500)
+  picture('1-dashboard')
+  ok(await page.evaluate(() => fetch('https://example.com', { mode: 'no-cors' }).then(() => false, () => true)), 'the internet is out of reach')
+
+  // Back button
+  await button('+ Add Expense').click()
+  await page.getByRole('dialog').waitFor()
+  shell('input keyevent BACK')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await go('Settings')
+  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor()
+  ok((await page.getByText('Sign in to an online account').count()) === 0, 'nothing about online accounts')
+  shell('input keyevent BACK')
+  await quick().waitFor()
+  ok(true, 'the back button closes windows and goes back')
+
+  // A reminder while the app is closed
+  shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`)
+  await go('Settings')
+  await page.getByRole('checkbox', { name: /send notifications/ }).click()
+  await page.getByRole('checkbox', { name: /Include names/ }).waitFor()
+  await go('Dashboard')
+  shell('input keyevent HOME')
+  await until(() => shell('dumpsys alarm').includes(PKG), 'a planned reminder')
+  await wait(2000)
+  shell(`am kill ${PKG}`)
+  await until(() => shell(`pidof ${PKG} || true`).trim() === '', 'the app to close')
+  adb('root')
+  await wait(3000)
+  adb('wait-for-device')
+  shell('settings put global auto_time 0')
+  const tomorrow = new Date(Number(shell('date +%s')) * 1000 + 86400000)
+  // Two digits each: month, day, hour, minute, then the year
+  shell(`date ${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}${String(tomorrow.getUTCDate()).padStart(2, '0')}0901${tomorrow.getUTCFullYear()}`)
+  shell('am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1 || true')
+  const notes = await until(() => {
+    const all = shell('dumpsys notification --noredact')
+    return all.includes(`pkg=${PKG}`) && all
+  }, 'the reminder', 90)
+  ok(/A backup is due/.test(notes), 'a reminder arrived while the app was closed')
+  ok(!/₹/.test(notes), 'without amounts')
+  shell('cmd statusbar expand-notifications')
+  await wait(1500)
+  picture('2-reminder')
+  await tap(/A backup is due/)
+  await wait(3000)
+  await open()
+  await page.getByRole('heading', { name: /^Privacy, Data/ }).waitFor()
+  ok(true, 'tapping it opens the right screen, and the records are still there')
+  picture('3-privacy')
+
+  // Save a backup through Android's own file window
+  await button('Save backup file').click()
+  await tap(/^save$/i)
+  await page.getByText('Backup saved.').waitFor()
+  const find = (name) => shell(`find /sdcard/ -name '${name}' 2>/dev/null || true`).trim().split('\n')[0].trim()
+  const file = find('expense-manager-backup-*.json*')
+  const backup = JSON.parse(shell(`cat '${file}'`))
+  ok(JSON.stringify(backup).includes('grocery') || JSON.stringify(backup).includes('Grocery'), 'the backup file is complete')
+
+  // Save a report as a PDF
+  await go('Reports')
+  await button('All time').click()
+  await button('Save as PDF').click()
+  await until(() => /printspooler/.test(inFront()), 'the print window')
+  await wait(4000)
+  picture('4-print')
+  await tap(/save to pdf|save as pdf button/i)
+  await tap(/^save$/i)
+  await until(() => inFront().includes(PKG), 'the app to come back', 40)
+  await page.locator('.print-sheet').waitFor({ state: 'detached' })
+  const pdf = find('expense-report*.pdf*')
+  adb('pull', pdf, `${OUT}/report.pdf`)
+  ok(Boolean(pdf), 'a report can be saved as a PDF')
+
+  // Read a receipt
+  await go('Dashboard')
+  await page.getByRole('link', { name: 'Receipts' }).click()
+  await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 640 })
+    const draw = canvas.getContext('2d')
+    draw.fillStyle = '#fff'
+    draw.fillRect(0, 0, 480, 640)
+    draw.fillStyle = '#000'
+    draw.font = '24px monospace'
+    ;['DMart Ready', 'Ring Road, Surat', 'Date: 20/12/2026', '', 'Milk          66.00', 'Rice        1180.40', '', 'Grand Total 1246.40'].forEach((line, i) => draw.fillText(line, 24, 60 + i * 44))
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve))
+    const files = new DataTransfer()
+    files.items.add(new File([blob], 'receipt.png', { type: 'image/png' }))
+    const input = document.querySelector('main input[type=file]')
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await page.getByRole('dialog').getByText(/Found the/).waitFor({ timeout: 90000 })
+  ok((await page.getByRole('dialog').locator('input[type=number]').inputValue()) === '1246.4', 'reads a receipt on the phone')
+  picture('5-receipt')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+
+  // Lock, then open the app again
+  await privacy()
+  await button('Turn on lock').click()
+  const fields = page.getByRole('dialog').locator('input')
+  await fields.nth(0).fill('482913')
+  await fields.nth(1).fill('482913')
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  shell(`am force-stop ${PKG}`)
+  await open()
+  await page.getByText('Expense Manager is locked').waitFor()
+  picture('6-locked')
+  await page.getByLabel('PIN', { exact: true }).fill('482913')
+  await button('Unlock').click()
+  await page.getByText('₹250').first().waitFor()
+  ok(true, 'locked after closing, and the PIN opens it')
+
+  // Dark mode, and the keyboard
+  await go('Settings')
+  await button('Dark').click()
+  await go('Dashboard')
+  await wait(1000)
+  picture('7-dark')
+  await button('+ Add Expense').click()
+  await page.getByRole('dialog').locator('input[type=number]').click()
+  await wait(1500)
+  picture('8-keyboard')
+} catch (err) {
+  failed++
+  console.log('FAILED', err.message)
+  console.log(inFront())
+  try {
+    picture('failed')
+    writeFileSync(`${OUT}/log.txt`, adb('logcat', '-d', '-t', '1500'))
+  } catch {
+    // The device is gone
+  }
+}
+process.exit(failed ? 1 : 0)

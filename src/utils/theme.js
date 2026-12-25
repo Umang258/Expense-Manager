@@ -1,3 +1,5 @@
+import { isNative } from '../services/platform'
+
 const KEY = 'theme'
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -32,6 +34,7 @@ function applyTheme() {
   const dark = theme === 'dark' || (theme === 'system' && systemDark.matches)
   document.documentElement.classList.toggle('dark', dark)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1e27' : '#ffffff')
+  if (isNative) import('../native/device').then((d) => d.setBars(dark, dark ? '#1a1e27' : '#ffffff'))
 }
 
 export function setTheme(theme) {

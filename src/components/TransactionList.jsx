@@ -5,7 +5,8 @@ import Dropdown from './Dropdown'
 import { formatCurrency, formatDate } from '../utils/helpers'
 import { amountsHidden } from '../utils/privacy'
 import { sumAmounts } from '../utils/money'
-import { downloadCsv, filterTransactions, getDateRange } from '../utils/transactions'
+import { saveCsv } from '../services/files'
+import { filterTransactions, getDateRange } from '../utils/transactions'
 
 const PAGE_SIZE = 20
 const inputClass =
@@ -44,7 +45,7 @@ export default function TransactionList({ transactions, categories, accounts = [
         <h2 className="text-base font-semibold text-app">Transactions</h2>
         <button
           type="button"
-          onClick={() => downloadCsv(matches, `transactions-${format(new Date(), 'yyyy-MM-dd')}`)}
+          onClick={() => saveCsv(matches, `transactions-${format(new Date(), 'yyyy-MM-dd')}`)}
           disabled={matches.length === 0}
           className="px-3 py-2 rounded-xl text-sm font-medium border border-app text-app hover:bg-app-muted transition-colors disabled:opacity-50"
         >

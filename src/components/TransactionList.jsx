@@ -26,6 +26,12 @@ export default function TransactionList({ transactions, categories, accounts = [
   const [amounts, setAmounts] = useState({ min: '', max: '' })
   const setDate = (name) => change((value) => setCustom((c) => ({ ...c, [name]: value })))
 
+  const clear = () => {
+    setFilters({ type: 'all', categoryId: '', accountId: '', search: '' })
+    setPreset('')
+    setAmounts({ min: '', max: '' })
+  }
+
   const styles = new Map(categories.filter((c) => c.icon || c.color).map((c) => [c.id, c]))
   const range = getDateRange(preset, custom)
   const wrongOrder = range.from && range.to && range.from > range.to
@@ -123,7 +129,17 @@ export default function TransactionList({ transactions, categories, accounts = [
 
       {matches.length === 0 ? (
         <div className="p-12 text-center text-app-muted">
-          {transactions.length === 0 ? 'No transactions yet' : 'No transactions match these filters'}
+          {transactions.length === 0 ? (
+            <>
+              <p className="font-medium text-app">No transactions yet</p>
+              <p className="mt-1 text-sm">Add your first one with + Add Expense or Quick Add, such as "250 lunch".</p>
+            </>
+          ) : (
+            <>
+              <p>No transactions match these filters</p>
+              <button type="button" onClick={clear} className="mt-2 text-sm font-medium text-app-primary hover:underline">Show all transactions</button>
+            </>
+          )}
         </div>
       ) : (
         <ul className="divide-y divide-app-light">

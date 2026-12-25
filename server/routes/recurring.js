@@ -5,6 +5,7 @@ import Recurring from '../models/Recurring.js'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { addDays, FREQUENCIES, isDay, nextDay, toDay } from '../utils/recurrence.js'
+import { sendError } from '../utils/log.js'
 
 const router = Router()
 
@@ -64,7 +65,7 @@ router.get('/', async (req, res) => {
     const key = (r) => r.nextDay ?? '9999'
     res.json(list.sort((a, b) => key(a).localeCompare(key(b))))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -82,7 +83,7 @@ router.post('/', async (req, res) => {
     const recurring = await Recurring.create({ userId: req.user._id, type, frequency, startDay, ...details })
     res.status(201).json(toJson(recurring))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -136,7 +137,7 @@ router.post('/run', async (req, res) => {
     }
     res.json({ created })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -151,7 +152,7 @@ router.put('/:id', async (req, res) => {
     await recurring.save()
     res.json(toJson(recurring))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -162,7 +163,7 @@ router.delete('/:id', async (req, res) => {
     await recurring.deleteOne()
     res.json({ success: true })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

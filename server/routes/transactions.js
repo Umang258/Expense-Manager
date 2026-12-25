@@ -2,6 +2,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import Transaction from '../models/Transaction.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { sendError } from '../utils/log.js'
 
 const router = Router()
 
@@ -40,7 +41,7 @@ router.get('/', async (req, res) => {
     const list = await q.lean()
     res.json(list.map(toJson))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -86,7 +87,7 @@ router.post('/', async (req, res) => {
     }
     res.status(201).json(toJson(t))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -104,7 +105,7 @@ router.put('/:id', async (req, res) => {
     await t.save()
     res.json(toJson(t))
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -114,7 +115,7 @@ router.delete('/:id', async (req, res) => {
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Transaction not found' })
     res.json({ success: true })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

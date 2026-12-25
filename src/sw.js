@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api')) return
   if (request.mode === 'navigate') {
-    event.respondWith(new Response(INDEX_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+    event.respondWith(new Response(INDEX_HTML, { headers: { ...self.__HEADERS__, 'Content-Type': 'text/html; charset=utf-8' } }))
   } else if (url.pathname.startsWith('/ocr/')) {
     event.respondWith(caches.open(OCR_CACHE).then(async (cache) => {
       const saved = await cache.match(url.pathname)

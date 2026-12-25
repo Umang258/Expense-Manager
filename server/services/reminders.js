@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { JWT_SECRET } from '../config/env.js'
 import Transaction from '../models/Transaction.js'
 import User from '../models/User.js'
+import { log } from '../utils/log.js'
 import { sendReminderEmail } from './email.js'
 
 const AT_ONCE = 5
@@ -54,7 +55,7 @@ export async function sendReminders() {
   for (let i = 0; i < users.length; i += AT_ONCE) {
     const results = await Promise.allSettled(users.slice(i, i + AT_ONCE).map(remind))
     for (const r of results) {
-      if (r.status === 'rejected') console.error('Could not send a reminder:', r.reason.message)
+      if (r.status === 'rejected') log('error', 'reminder email failed', { message: r.reason.message })
       counts[r.status === 'rejected' ? 'failed' : r.value]++
     }
   }

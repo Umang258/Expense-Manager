@@ -1,11 +1,12 @@
 import { Router } from 'express'
-import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import User from '../models/User.js'
-import { JWT_SECRET } from '../config/env.js'
+import { authMiddleware } from '../middleware/auth.js'
 import { MongoRateLimitStore } from '../config/rateLimitStore.js'
 import { emailConfigured, resetLink, sendPasswordResetEmail } from '../services/email.js'
+import { log, sendError } from '../utils/log.js'
+import { endSession, keepSession, startSession } from '../utils/session.js'
 
 const router = Router()
 const MIN_PASSWORD_LENGTH = 6
@@ -52,13 +53,10 @@ router.post('/signup', signupLimiter, async (req, res) => {
       password,
       name: name || email.split('@')[0],
     })
-    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' })
-    res.status(201).json({
-      user: { id: user._id, email: user.email, name: user.name },
-      token,
-    })
+    startSession(res, user._id)
+    res.status(201).json({ user: { id: user._id, email: user.email, name: user.name } })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -78,14 +76,22 @@ router.post('/login', loginLimiter, async (req, res) => {
     }
     // Only failed logins count. Done before replying, as Vercel may pause the function afterwards.
     await loginStore.decrement(ipKeyGenerator(req.ip))
-    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' })
-    res.json({
-      user: { id: user._id, email: user.email, name: user.name },
-      token,
-    })
+    startSession(res, user._id)
+    res.json({ user: { id: user._id, email: user.email, name: user.name } })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
+})
+
+router.post('/logout', (req, res) => {
+  endSession(res)
+  res.json({ success: true })
+})
+
+// Lets people who signed in before the cookie was used stay signed in
+router.post('/session', authMiddleware, (req, res) => {
+  keepSession(res, req.session)
+  res.json({ success: true })
 })
 
 router.post('/forgot-password', forgotLimiter, async (req, res) => {
@@ -94,7 +100,7 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     if (!isText(email)) return res.status(400).json({ error: 'Email is required' })
     const logOnly = !emailConfigured && process.env.NODE_ENV === 'development'
     if (!emailConfigured && !logOnly) {
-      console.error('Password reset needs SMTP_HOST, SMTP_USER and SMTP_PASS')
+      log('error', 'email not set up', { needs: 'SMTP_HOST, SMTP_USER and SMTP_PASS' })
       return res.status(503).json({ error: 'Password reset is not available right now' })
     }
     const done = { message: 'If that email exists, a reset link has been sent' }
@@ -116,7 +122,7 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     try {
       await sendPasswordResetEmail(user.email, token)
     } catch (err) {
-      console.error('Could not send password reset email:', err.message)
+      log('error', 'password reset email failed', { message: err.message })
       // Clear the token so the user can try again straight away
       user.resetToken = null
       user.resetTokenExpiry = null
@@ -124,7 +130,7 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     }
     res.json(done)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 
@@ -148,7 +154,7 @@ router.post('/reset-password', resetLimiter, async (req, res) => {
     await user.save()
     res.json({ message: 'Password reset successful' })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    sendError(req, res, err)
   }
 })
 

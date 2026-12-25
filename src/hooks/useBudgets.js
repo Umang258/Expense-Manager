@@ -5,7 +5,7 @@ import { addDuePayments } from '../services/recurring'
 
 export function useBudgets(userId, year, month) {
   const [budgets, setBudgets] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(true) // only the first time
   const [alerts, setAlerts] = useState([])
   const [ready, setReady] = useState(false) // false if they couldn't be loaded
 
@@ -15,7 +15,6 @@ export function useBudgets(userId, year, month) {
       setLoading(false)
       return
     }
-    setLoading(true)
     try {
       await addDuePayments(userId)
       const list = await api.budgets.list(year, month)

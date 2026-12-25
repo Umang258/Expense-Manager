@@ -96,7 +96,7 @@ export default function Layout({ children }) {
         </div>
       </header>
       <ConnectionBanner />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0">{children}</main>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0 animate-in">{children}</main>
     </div>
   )
 }

@@ -11,6 +11,8 @@ A responsive web application to manage daily expenses and income, compare income
 ## Features
 
 - Expense & income tracking with categories
+- Quick add: type `250 lunch yesterday` and it fills in the amount, category, note and date
+- Safe to spend today, worked out from the total monthly budget
 - Dashboard with balance, charts, recent transactions
 - Monthly reports with category breakdown
 - Settings for categories management

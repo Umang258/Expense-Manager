@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -19,7 +20,7 @@ const OCR_FILES = Object.fromEntries(
   ].map((path) => [`ocr/${path.split('/').pop()}`, new URL(path, modules)])
 )
 
-function ocrFiles() {
+function ocrFiles({ unpack = false } = {}) {
   return {
     name: 'ocr-files',
     configureServer(server) {
@@ -31,7 +32,11 @@ function ocrFiles() {
       })
     },
     generateBundle() {
-      for (const [fileName, file] of Object.entries(OCR_FILES)) this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
+      for (const [fileName, file] of Object.entries(OCR_FILES)) {
+        const source = readFileSync(file)
+        if (unpack && fileName.endsWith('.gz')) this.emitFile({ type: 'asset', fileName: fileName.slice(0, -3), source: gunzipSync(source) })
+        else this.emitFile({ type: 'asset', fileName, source })
+      }
     },
   }
 }
@@ -50,6 +55,22 @@ function checkPolicy(html) {
   }
 }
 
+// The Android app has no server that sends headers, so the policy goes in the page. Nothing
+// outside the app is allowed.
+function androidPage() {
+  return {
+    name: 'android-page',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        checkPolicy(html.replaceAll('\r\n', '\n'))
+        const policy = HEADERS['Content-Security-Policy'].replace("; frame-ancestors 'none'", '').replace(/ https:[^ ;]+/g, '').replace("frame-src;", "frame-src 'none';")
+        return html.replaceAll('\r\n', '\n').replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+      },
+    },
+  }
+}
+
 // Writes sw.js with the list of files from this build. The page itself is stored
 // inside it, so the page and its files always come from the same version.
 function serviceWorker() {
@@ -61,6 +82,8 @@ function serviceWorker() {
       const html = String(bundle['index.html'].source).replaceAll('\r\n', '\n')
       bundle['index.html'].source = html // the same on every computer, or the hash would differ
       checkPolicy(html)
+      // Only the Android app uses these, and no page of the website asks for them
+      for (const [name, file] of Object.entries(bundle)) if (file.facadeModuleId?.includes('/src/native/')) delete bundle[name]
       const files = Object.keys(bundle)
         .filter((name) => /\.(js|css|woff2)$/.test(name) && !name.startsWith('ocr/'))
         // Fonts for alphabets the app doesn't use are still loaded when needed
@@ -78,11 +101,11 @@ function serviceWorker() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), ocrFiles(), serviceWorker()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), ...(mode === 'android' ? [ocrFiles({ unpack: true }), androidPage()] : [ocrFiles(), serviceWorker()])],
   server: {
     proxy: {
       '/api': { target: 'http://localhost:3001', changeOrigin: true },
     },
   },
-})
+}))

@@ -8,7 +8,8 @@ import { getStartPage } from './utils/preferences'
 import { initTheme } from './utils/theme'
 import { registerServiceWorker } from './services/serviceWorker'
 import { keepSignedIn } from './services/api'
-import { isLocal } from './services/mode'
+import { isLocal, setLocal } from './services/mode'
+import { isNative } from './services/platform'
 import { setUp } from './local/api'
 import { setProfile } from './local/db'
 import { getLockState, onLockChangedElsewhere, refreshLock } from './local/lock'
@@ -27,6 +28,9 @@ window.addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem('reloadedAt', Date.now())
   window.location.reload()
 })
+
+// The Android app only keeps records on the phone
+if (isNative) setLocal(true)
 
 // Without an account, the database must be there before the first screen opens
 if (isLocal()) {

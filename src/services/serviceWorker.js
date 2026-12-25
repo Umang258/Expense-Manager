@@ -1,5 +1,7 @@
+import { isNative } from './platform'
+
 export async function registerServiceWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  if (!import.meta.env.PROD || isNative || !('serviceWorker' in navigator)) return
   try {
     const registration = await navigator.serviceWorker.register('/sw.js')
     // A new version downloaded last time. Switch to it now, while the page has only just opened.

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useSyncExternalStore } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, useLayoutEffect, useSyncExternalStore } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { isNative } from './services/platform'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Skeleton from './components/Skeleton'
@@ -23,6 +24,8 @@ const Import = lazy(() => import('./pages/Import'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 
+const NativeApp = isNative ? lazy(() => import('./native/NativeApp')) : null
+
 function PageLoading() {
   const { user } = useAuth()
   if (user) return <Layout><Skeleton /></Layout>
@@ -35,6 +38,12 @@ function PageLoading() {
 
 function AppRoutes() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  const how = useNavigationType()
+  // A new page starts at the top. Going back returns to where the user was.
+  useLayoutEffect(() => {
+    if (how !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, how])
   const lock = useLock()
   const locked = Boolean(user?.local && lock.locked)
   useAutoLock(Boolean(user?.local && lock.enabled && !lock.locked))
@@ -67,6 +76,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        {NativeApp && <Suspense><NativeApp /></Suspense>}
         <Suspense fallback={<PageLoading />}>
           <AppRoutes />
         </Suspense>

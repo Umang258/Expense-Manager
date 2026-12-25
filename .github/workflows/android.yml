@@ -1,0 +1,83 @@
+name: Android
+
+on:
+  pull_request:
+    paths: ['android/**', 'src/**', 'public/**', 'test/android/**', 'index.html', 'package*.json', 'vite.config.js', 'capacitor.config.json', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', 'src/**', 'public/**', 'test/android/**', 'index.html', 'package*.json', 'vite.config.js', 'capacitor.config.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build:android
+      - name: Build the test version
+        run: ./gradlew assembleDebug --console=plain
+        working-directory: android
+      - name: Check that the app can't use the internet
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump permissions "$apk" | tee permissions.txt
+          ! grep -qE 'INTERNET|EXACT_ALARM' permissions.txt
+      - name: Let the phone emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install a tool that reads PDFs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Use the app on an emulated phone
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node test/android/app.js android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-test
+          path: phone-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expense-manager-test-app
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Only on main, and only once the owner has added a key
+      - name: Build the version to install
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No signing key yet. See README.md."; exit 0; fi
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+          cd android && ./gradlew assembleRelease --console=plain
+          rm "$ANDROID_KEYSTORE"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: expense-manager-app
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore

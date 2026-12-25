@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.umang258.expensemanager",
+  "appName": "Expense Manager",
+  "webDir": "dist-android",
+  "android": { "minWebViewVersion": 111 },
+  "plugins": { "LocalNotifications": { "smallIcon": "ic_notification", "iconColor": "#16a34a" } }
+}

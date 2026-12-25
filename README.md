@@ -110,6 +110,36 @@ In the Vercel project settings, add these environment variables:
 
 Leave `VITE_API_URL` unset. The sign-in cookie only works when the app and the API share one address.
 
+## Android app
+
+The same app, packaged for Android with [Capacitor](https://capacitorjs.com). It keeps all records on the phone. It has no permission to use the internet, so there are no online accounts and no Google Drive in it.
+
+GitHub builds it and tests it on an emulated phone for every change (`.github/workflows/android.yml`). You don't need Android Studio.
+
+**To try it:** open the latest "Android" run under Actions on GitHub, download `expense-manager-test-app`, and open the `.apk` file on your phone. Android asks you to allow installing from that source. Use it only for trying: each test build is signed differently, so a newer one can't be installed over it, and uninstalling deletes its records.
+
+**To get a version you can keep and update**, make a signing key once:
+
+1. Run this in a folder outside the project. Choose a long password, and use the same one if it asks for a second. `keytool` comes with Java.
+
+   ```bash
+   keytool -genkeypair -keystore expense-manager.keystore -alias expense-manager -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. **Keep the file and the password safe, in two places.** Without them you can never update the app. Never add the file to the project.
+3. Give both to GitHub. The second command asks for the password.
+
+   ```bash
+   base64 -w0 expense-manager.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+   gh secret set ANDROID_KEYSTORE_PASSWORD
+   ```
+
+4. Run the "Android" workflow on `main`. Download `expense-manager-app` from it.
+
+**To move records from the website:** save a backup file there, send it to the phone, and restore it in the app under Privacy, Data & Backup. Online accounts first use "Copy to this device".
+
+To build the files yourself: `npm run build:android`, then open the `android` folder in Android Studio.
+
 ## Monitoring
 
 GitHub checks the live site every hour and emails you if it is down or slow. To check it yourself: `node scripts/monitor.js https://expense-manager-uj.vercel.app`. See [docs/CHECKLIST.md](docs/CHECKLIST.md).

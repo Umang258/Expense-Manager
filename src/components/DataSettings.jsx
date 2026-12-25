@@ -14,7 +14,8 @@ import { recheckRecurring, restart } from '../services/restart'
 import { useOutbox } from '../services/outbox'
 import { copyToDevice, hasLocalRecords } from '../services/moveToDevice'
 import { formatDate } from '../utils/helpers'
-import { downloadFile } from '../utils/transactions'
+import { saveFile } from '../services/files'
+import { isNative } from '../services/platform'
 
 const LAST_BACKUP = 'lastBackup'
 const inputClass =
@@ -55,10 +56,10 @@ function DeviceData({ run, busy, setMessage, lastBackup, setLastBackup, backup, 
   const save = () =>
     run(async () => {
       const today = format(new Date(), 'yyyy-MM-dd')
-      downloadFile(await createBackup(password), `expense-manager-backup-${today}.json`, 'application/json')
+      if (!(await saveFile(await createBackup(password), `expense-manager-backup-${today}.json`, 'application/json'))) return
       setLastBackup(today)
       setPassword('')
-      setMessage('Check that the backup file was saved, and keep a copy somewhere other than this device.')
+      setMessage(isNative ? 'Backup saved. Keep a copy somewhere other than this device.' : 'Check that the backup file was saved, and keep a copy somewhere other than this device.')
     })
 
   const choose = async (e) => {
@@ -89,8 +90,8 @@ function DeviceData({ run, busy, setMessage, lastBackup, setLastBackup, backup, 
   return (
     <div className="space-y-6 text-sm text-app">
       <div className="space-y-2">
-        <p>Your records are stored in this browser, on this device. They aren't sent to our server, and we can't recover them for you.</p>
-        <p className="text-app-muted">{encrypted ? "They're encrypted with your PIN or password." : "They aren't encrypted on the device, so anyone who can use this browser can see them. Turn on the lock below to encrypt them."} Clearing the browser's data for this site deletes them. Back up often.</p>
+        <p>{isNative ? 'Your records are stored in this app, on this device. The app has no permission to use the internet, so it can’t send them anywhere.' : "Your records are stored in this browser, on this device. They aren't sent to our server, and we can't recover them for you."}</p>
+        <p className="text-app-muted">{encrypted ? "They're encrypted with your PIN or password." : `They aren't encrypted on the device, so anyone who can use this ${isNative ? 'phone' : 'browser'} can see them. Turn on the lock below to encrypt them.`} {isNative ? 'Uninstalling the app' : "Clearing the browser's data for this site"} deletes them. Back up often.</p>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
         <h3 className="font-medium">Back up <span className="font-normal text-app-muted">· {lastBackup ? `Last backup ${formatDate(lastBackup)}` : 'No backup yet'}</span></h3>
@@ -176,7 +177,7 @@ export default function DataSettings() {
         {error && <p role="alert" className="mt-4 text-sm text-app-expense">{error}</p>}
       </div>
     </section>
-    {user?.local && driveAvailable && <DriveBackup onRestore={restore} onBackup={setLastBackup} />}
+    {user?.local && !isNative && driveAvailable && <DriveBackup onRestore={restore} onBackup={setLastBackup} />}
     </>
   )
 }

@@ -6,7 +6,7 @@ import { colorsByName } from '../utils/categoryStyle'
 import { useTransactions } from '../hooks/useTransactions'
 import { formatCurrency, getMonthlyReport, getReport } from '../utils/helpers'
 import { tooltipProps } from '../utils/chart'
-import { downloadCsv } from '../utils/transactions'
+import { saveCsv } from '../services/files'
 import { getPeriod, getTrend, groupTotals, inPeriod } from '../utils/reports'
 import Dropdown from '../components/Dropdown'
 import Skeleton from '../components/Skeleton'
@@ -118,7 +118,7 @@ export default function Reports() {
           <>
             <div className="flex gap-2">
               <button type="button" onClick={() => setPrinting(true)} disabled={shown.length === 0} className={buttonClass}>Save as PDF</button>
-              <button type="button" onClick={() => downloadCsv(shown, fileName)} disabled={shown.length === 0} className={buttonClass}>Export CSV</button>
+              <button type="button" onClick={() => saveCsv(shown, fileName)} disabled={shown.length === 0} className={buttonClass}>Export CSV</button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {summary.map(([label, value, color]) => (
